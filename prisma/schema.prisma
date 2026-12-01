@@ -1,0 +1,185 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  WORKER
+}
+
+enum JobStatus {
+  QUOTE
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELED
+}
+
+enum VehicleSize {
+  STANDARD
+  LARGE
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  phone        String?
+  passwordHash String
+  role         Role     @default(WORKER)
+  active       Boolean  @default(true)
+  payRate      Int      @default(0) // percent of job subtotal paid to worker
+  color        String   @default("#6EC1E4")
+  createdAt    DateTime @default(now())
+  jobs         JobAssignment[]
+  notes        JobNote[]
+}
+
+model Customer {
+  id        String    @id @default(cuid())
+  name      String
+  email     String?
+  phone     String?
+  address   String?
+  city      String?
+  notes     String?
+  source    String?
+  createdAt DateTime  @default(now())
+  vehicles  Vehicle[]
+  jobs      Job[]
+}
+
+model Vehicle {
+  id         String      @id @default(cuid())
+  customerId String
+  customer   Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  year       String?
+  make       String
+  model      String
+  color      String?
+  size       VehicleSize @default(STANDARD)
+  notes      String?
+  lineItems  LineItem[]
+}
+
+model ServiceCategory {
+  id       String    @id @default(cuid())
+  name     String
+  sort     Int       @default(0)
+  services Service[]
+}
+
+model Service {
+  id            String          @id @default(cuid())
+  categoryId    String
+  category      ServiceCategory @relation(fields: [categoryId], references: [id])
+  name          String
+  description   String?
+  priceStandard Int // cents
+  priceLarge    Int? // cents, null = same as standard
+  durationMins  Int             @default(0) // slot reserved on calendar
+  isPackage     Boolean         @default(false)
+  bookable      Boolean         @default(true) // shown on public booking page
+  active        Boolean         @default(true)
+  sort          Int             @default(0)
+  lineItems     LineItem[]
+}
+
+model Job {
+  id          String          @id @default(cuid())
+  number      Int             @unique @default(autoincrement())
+  customerId  String
+  customer    Customer        @relation(fields: [customerId], references: [id])
+  status      JobStatus       @default(QUOTE)
+  scheduledAt DateTime?
+  durationMins Int            @default(120)
+  address     String?
+  mobile      Boolean         @default(true)
+  startedAt   DateTime?
+  completedAt DateTime?
+  onMyWayAt   DateTime?
+  discount    Int             @default(0) // cents
+  taxRate     Int             @default(0) // basis points
+  customerNotes String?
+  internalNotes String?
+  source      String          @default("admin") // admin | online
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  lineItems   LineItem[]
+  assignments JobAssignment[]
+  payments    Payment[]
+  notes       JobNote[]
+  checklist   ChecklistItem[]
+}
+
+model LineItem {
+  id        String   @id @default(cuid())
+  jobId     String
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  serviceId String?
+  service   Service? @relation(fields: [serviceId], references: [id])
+  vehicleId String?
+  vehicle   Vehicle? @relation(fields: [vehicleId], references: [id])
+  name      String
+  qty       Int      @default(1)
+  unitPrice Int // cents
+  sort      Int      @default(0)
+}
+
+model JobAssignment {
+  jobId  String
+  userId String
+  job    Job    @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([jobId, userId])
+}
+
+model Payment {
+  id        String   @id @default(cuid())
+  jobId     String
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  amount    Int // cents
+  method    String // card | cash | venmo | zelle | check | square
+  tip       Int      @default(0)
+  note      String?
+  paidAt    DateTime @default(now())
+}
+
+model JobNote {
+  id        String   @id @default(cuid())
+  jobId     String
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  authorId  String?
+  author    User?    @relation(fields: [authorId], references: [id])
+  body      String
+  createdAt DateTime @default(now())
+}
+
+model ChecklistItem {
+  id     String  @id @default(cuid())
+  jobId  String
+  job    Job     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  label  String
+  done   Boolean @default(false)
+  sort   Int     @default(0)
+}
+
+model Settings {
+  id            Int    @id @default(1)
+  businessName  String @default("Quickwash")
+  phone         String @default("(203) 536-0543")
+  email         String @default("info@quickwashct.com")
+  openHour      Int    @default(8)
+  closeHour     Int    @default(18)
+  slotMins      Int    @default(30)
+  bufferMins    Int    @default(30) // drive time between jobs
+  bookingDaysOut Int   @default(30)
+  openDays      String @default("1,2,3,4,5,6") // 0=Sun
+  defaultChecklist String @default("Walkaround photos (before)\nPre-rinse & wheels\nFoam & contact wash\nDry & protect\nInterior vacuum & wipe\nGlass inside & out\nWalkaround photos (after)\nCustomer walkthrough")
+}

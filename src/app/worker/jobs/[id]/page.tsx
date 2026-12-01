@@ -1,0 +1,127 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { db } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
+import { fmtDate, fmtTime, money } from "@/lib/format";
+import { jobTotals, vehicleLabel } from "@/lib/jobs";
+import { firstName, mapsHref, smsHref, telHref } from "@/lib/links";
+import { OmwButton } from "../../OmwButton";
+import { addNote, toggleChecklist, workerStatus } from "../../actions";
+
+export const dynamic = "force-dynamic";
+
+export default async function WorkerJob({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const s = await requireUser();
+  const job = await db.job.findUnique({
+    where: { id },
+    include: {
+      customer: true,
+      lineItems: { include: { vehicle: true, service: true }, orderBy: { sort: "asc" } },
+      payments: true,
+      assignments: { include: { user: true } },
+      checklist: { orderBy: { sort: "asc" } },
+      notes: { include: { author: true }, orderBy: { createdAt: "desc" } },
+    },
+  });
+  if (!job || (s.role !== "OWNER" && !job.assignments.some((a) => a.userId === s.uid))) notFound();
+  const settings = await db.settings.findUniqueOrThrow({ where: { id: 1 } });
+  const t = jobTotals(job);
+  const c = job.customer;
+  const done = job.checklist.filter((i) => i.done).length;
+  const pct = job.checklist.length ? Math.round((done / job.checklist.length) * 100) : 0;
+  const omwText = `Hi ${firstName(c.name)}, this is ${settings.businessName}! We're on our way to you now. See you soon!`;
+  const vehicles = [...new Map(job.lineItems.filter((l) => l.vehicle).map((l) => [l.vehicle!.id, l.vehicle!])).values()];
+
+  return (
+    <div className="mx-auto max-w-xl space-y-4 px-4 pb-28 pt-4">
+      <Link href="/worker" className="text-sm text-slate-400">← My jobs</Link>
+      <div>
+        <div className="text-sm text-gold">{fmtDate(job.scheduledAt, "EEEE, MMM d")} · {fmtTime(job.scheduledAt)}</div>
+        <h1 className="font-display text-2xl font-bold">{c.name}</h1>
+        {vehicles.map((v) => <div key={v.id} className="text-slate-300">{vehicleLabel(v)}{v.size === "LARGE" ? " · Large SUV" : ""}</div>)}
+      </div>
+
+      {job.address && (
+        <a href={mapsHref(job.address)} target="_blank" className="block rounded-xl border border-white/10 bg-white/5 p-4">
+          <div className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">Address</div>
+          <div className="mt-1">{job.address}</div>
+          <div className="mt-1 text-sm text-sky">Open in Maps →</div>
+        </a>
+      )}
+
+      <div className="grid grid-cols-3 gap-2">
+        <a href={telHref(c.phone)} className="rounded-xl border border-white/10 bg-white/5 py-3 text-center text-sm">Call</a>
+        <a href={smsHref(c.phone)} className="rounded-xl border border-white/10 bg-white/5 py-3 text-center text-sm">Text</a>
+        <OmwButton jobId={job.id} href={smsHref(c.phone, omwText)} />
+      </div>
+      {job.onMyWayAt && <p className="-mt-2 text-xs text-slate-500">On-my-way sent {fmtTime(job.onMyWayAt)}</p>}
+
+      <section className="rounded-xl border border-white/10 bg-white/5 p-4">
+        <div className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">Services</div>
+        <ul className="mt-2 space-y-2">
+          {job.lineItems.map((li) => (
+            <li key={li.id}>
+              <div className="font-semibold">{li.name}{li.qty > 1 ? ` ×${li.qty}` : ""}</div>
+              {li.service?.description && <p className="text-sm text-slate-400">{li.service.description}</p>}
+            </li>
+          ))}
+        </ul>
+        <div className="mt-3 flex justify-between border-t border-white/10 pt-2 text-sm">
+          <span className="text-slate-400">Balance due</span>
+          <span className={t.due ? "font-semibold text-gold" : "text-emerald-300"}>{t.due ? money(t.due) : "Paid"}</span>
+        </div>
+      </section>
+
+      {(job.customerNotes || job.internalNotes) && (
+        <section className="rounded-xl border border-gold/30 bg-gold/10 p-4 text-sm">
+          {job.customerNotes && <p><span className="font-semibold text-gold">Customer: </span>{job.customerNotes}</p>}
+          {job.internalNotes && <p className="mt-1"><span className="font-semibold text-gold">Office: </span>{job.internalNotes}</p>}
+        </section>
+      )}
+
+      <section className="rounded-xl border border-white/10 bg-white/5 p-4">
+        <div className="flex items-center justify-between">
+          <div className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">Checklist</div>
+          <div className="text-xs text-gold">{pct}% done</div>
+        </div>
+        <div className="mt-2 h-1.5 rounded bg-white/10"><div className="h-1.5 rounded bg-gold" style={{ width: `${pct}%` }} /></div>
+        <ul className="mt-3 space-y-1">
+          {job.checklist.map((i) => (
+            <li key={i.id}>
+              <form action={toggleChecklist}>
+                <input type="hidden" name="id" value={i.id} />
+                <button className={`flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left ${i.done ? "text-slate-500 line-through" : ""}`}>
+                  <span className={`flex h-5 w-5 items-center justify-center rounded border ${i.done ? "border-gold bg-gold text-navy" : "border-white/30"}`}>{i.done ? "✓" : ""}</span>
+                  {i.label}
+                </button>
+              </form>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="rounded-xl border border-white/10 bg-white/5 p-4">
+        <div className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">Notes</div>
+        <form action={addNote} className="mt-2 flex gap-2">
+          <input type="hidden" name="jobId" value={job.id} />
+          <input name="body" placeholder="Damage, upsell, anything the office should know" className="flex-1 rounded-lg border border-white/15 bg-transparent px-3 py-2 text-sm outline-none focus:border-gold" />
+          <button className="rounded-lg bg-white/10 px-3 text-sm">Add</button>
+        </form>
+        <ul className="mt-3 space-y-2 text-sm">
+          {job.notes.map((n) => <li key={n.id} className="text-slate-300"><span className="text-xs text-slate-500">{n.author?.name ?? "Team"} · {fmtTime(n.createdAt)} </span><br />{n.body}</li>)}
+        </ul>
+      </section>
+
+      {job.status !== "COMPLETED" && job.status !== "CANCELED" && (
+        <form action={workerStatus} className="fixed inset-x-0 bottom-0 border-t border-white/10 bg-[#0a1124]/95 p-4 backdrop-blur">
+          <input type="hidden" name="id" value={job.id} />
+          <input type="hidden" name="step" value={job.status === "IN_PROGRESS" ? "complete" : "start"} />
+          <button className="mx-auto block w-full max-w-xl rounded-xl bg-gold py-4 font-display text-lg font-bold text-navy">
+            {job.status === "IN_PROGRESS" ? "Complete job" : "Start job"}
+          </button>
+        </form>
+      )}
+    </div>
+  );
+}
