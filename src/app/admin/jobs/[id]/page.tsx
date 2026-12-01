@@ -1,3 +1,4 @@
+import { getSettings } from "@/lib/settings";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
@@ -37,7 +38,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
   const [services, workers, settings] = await Promise.all([
     db.service.findMany({ where: { active: true }, orderBy: [{ category: { sort: "asc" } }, { sort: "asc" }] }),
     db.user.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
-    db.settings.findUniqueOrThrow({ where: { id: 1 } }),
+    getSettings(),
   ]);
   const t = jobTotals(job);
   const c = job.customer;

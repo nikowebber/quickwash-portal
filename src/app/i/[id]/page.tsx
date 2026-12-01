@@ -1,3 +1,4 @@
+import { getSettings } from "@/lib/settings";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
@@ -16,7 +17,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
     include: { customer: true, lineItems: { include: { vehicle: true }, orderBy: { sort: "asc" } }, payments: true },
   });
   if (!job) notFound();
-  const st = await db.settings.findUniqueOrThrow({ where: { id: 1 } });
+  const st = await getSettings();
   const t = jobTotals(job);
   const isQuote = job.status === "QUOTE";
 

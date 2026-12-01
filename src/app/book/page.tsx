@@ -1,3 +1,4 @@
+import { getSettings } from "@/lib/settings";
 import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { localDay } from "@/lib/format";
@@ -10,7 +11,7 @@ export const metadata: Metadata = { title: "Book a detail" };
 export default async function BookPage() {
   const [services, st] = await Promise.all([
     db.service.findMany({ where: { active: true, bookable: true }, orderBy: [{ category: { sort: "asc" } }, { sort: "asc" }] }),
-    db.settings.findUniqueOrThrow({ where: { id: 1 } }),
+    getSettings(),
   ]);
   return (
     <div className="min-h-dvh">

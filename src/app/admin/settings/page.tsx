@@ -1,11 +1,11 @@
-import { db } from "@/lib/db";
+import { getSettings } from "@/lib/settings";
 import { saveSettings } from "../actions";
 
 export const dynamic = "force-dynamic";
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export default async function SettingsPage() {
-  const s = await db.settings.findUniqueOrThrow({ where: { id: 1 } });
+  const s = await getSettings();
   const open = s.openDays.split(",").map(Number);
   return (
     <div className="mx-auto max-w-3xl space-y-4">

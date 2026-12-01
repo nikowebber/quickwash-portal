@@ -31,10 +31,10 @@ npm run dev
 
 ## Deploy (Vercel + Supabase or Neon)
 
-1. Create a Postgres database and copy its connection string.
+1. Create a Postgres database and copy its connection string (on Supabase use the **Session pooler** string, which works for both migrations and the app).
 2. Import this repo in Vercel and set `DATABASE_URL` and `AUTH_SECRET`.
 3. The build runs `prisma migrate deploy` automatically.
-4. Seed the first admin once: `DATABASE_URL=... SEED_OWNER_EMAIL=... SEED_OWNER_PASSWORD=... npm run db:seed`.
+4. Open the site once: with no admin yet it shows `/setup`, where you create the admin login. That also loads the starting services catalog.
 5. Point `portal.quickwashct.com` at Vercel, and change the "Book" button on quickwashct.com to `https://portal.quickwashct.com/book`.
 
 All times are Eastern (America/New_York).

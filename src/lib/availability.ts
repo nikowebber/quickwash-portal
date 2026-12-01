@@ -1,9 +1,10 @@
+import { getSettings } from "@/lib/settings";
 import { db } from "./db";
 import { fromLocal } from "./format";
 
 /** Open start times (minutes after midnight, NY time) on a given day for a job of `duration` minutes. */
 export async function openSlots(date: string, duration: number) {
-  const st = await db.settings.findUniqueOrThrow({ where: { id: 1 } });
+  const st = await getSettings();
   const dow = new Date(date + "T12:00:00Z").getUTCDay();
   if (!st.openDays.split(",").map(Number).includes(dow)) return [];
 

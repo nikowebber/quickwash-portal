@@ -1,3 +1,4 @@
+import { getSettings } from "@/lib/settings";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
@@ -25,7 +26,7 @@ export default async function WorkerJob({ params }: { params: Promise<{ id: stri
     },
   });
   if (!job || (s.role !== "OWNER" && !job.assignments.some((a) => a.userId === s.uid))) notFound();
-  const settings = await db.settings.findUniqueOrThrow({ where: { id: 1 } });
+  const settings = await getSettings();
   const t = jobTotals(job);
   const c = job.customer;
   const done = job.checklist.filter((i) => i.done).length;

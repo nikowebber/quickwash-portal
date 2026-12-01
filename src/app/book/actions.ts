@@ -1,4 +1,5 @@
 "use server";
+import { getSettings } from "@/lib/settings";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { fromLocal } from "@/lib/format";
@@ -51,7 +52,7 @@ export async function submitBooking(input: BookingInput): Promise<{ ok: true; nu
     : await db.customer.create({ data: { name: b.name, phone: b.phone, email: b.email || null, address: b.address, source: "Online booking" } });
   const vehicle = await db.vehicle.create({ data: { customerId: customer.id, year: b.year || null, make: b.make, model: b.model ?? "", color: b.color || null, size: b.size } });
   const large = b.size === "LARGE";
-  const st = await db.settings.findUniqueOrThrow({ where: { id: 1 } });
+  const st = await getSettings();
   const ordered = [...services].sort((a, c) => Number(c.isPackage) - Number(a.isPackage));
 
   const job = await db.job.create({

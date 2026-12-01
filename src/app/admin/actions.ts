@@ -1,4 +1,5 @@
 "use server";
+import { getSettings } from "@/lib/settings";
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -21,7 +22,7 @@ function parseWhen(fd: FormData) {
 }
 
 async function defaultChecklist() {
-  const st = await db.settings.findUniqueOrThrow({ where: { id: 1 } });
+  const st = await getSettings();
   return st.defaultChecklist.split("\n").map((s) => s.trim()).filter(Boolean).map((label, sort) => ({ label, sort }));
 }
 
