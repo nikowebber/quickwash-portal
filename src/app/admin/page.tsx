@@ -1,0 +1,80 @@
+import Link from "next/link";
+import { startOfMonth, startOfWeek } from "date-fns";
+import { db } from "@/lib/db";
+import { fromLocal, localDay, money } from "@/lib/format";
+import { jobInclude, jobTotals } from "@/lib/jobs";
+import { JobRow } from "@/components/JobCard";
+
+export const dynamic = "force-dynamic";
+
+export default async function Dashboard() {
+  const today = localDay();
+  const dayStart = fromLocal(today, 0);
+  const dayEnd = fromLocal(today, 24 * 60);
+  const weekStart = startOfWeek(dayStart, { weekStartsOn: 1 });
+  const monthStart = startOfMonth(dayStart);
+
+  const [todays, upcoming, quotes, open, weekPay, monthPay, onlineNew] = await Promise.all([
+    db.job.findMany({ where: { scheduledAt: { gte: dayStart, lt: dayEnd }, status: { not: "CANCELED" } }, include: jobInclude, orderBy: { scheduledAt: "asc" } }),
+    db.job.findMany({ where: { scheduledAt: { gte: dayEnd }, status: "SCHEDULED" }, include: jobInclude, orderBy: { scheduledAt: "asc" }, take: 8 }),
+    db.job.findMany({ where: { status: "QUOTE" }, include: jobInclude, orderBy: { createdAt: "desc" }, take: 8 }),
+    db.job.findMany({ where: { status: "COMPLETED" }, include: jobInclude }),
+    db.payment.aggregate({ where: { paidAt: { gte: weekStart } }, _sum: { amount: true, tip: true } }),
+    db.payment.aggregate({ where: { paidAt: { gte: monthStart } }, _sum: { amount: true, tip: true } }),
+    db.job.count({ where: { source: "online", createdAt: { gte: weekStart } } }),
+  ]);
+  const outstanding = open.reduce((s, j) => s + jobTotals(j).due, 0);
+
+  const stats = [
+    { label: "This week", value: money(weekPay._sum.amount ?? 0), sub: `${money(weekPay._sum.tip ?? 0)} tips` },
+    { label: "This month", value: money(monthPay._sum.amount ?? 0), sub: `${money(monthPay._sum.tip ?? 0)} tips` },
+    { label: "Unpaid (completed)", value: money(outstanding), sub: "money owed to you", warn: outstanding > 0 },
+    { label: "Online bookings", value: String(onlineNew), sub: "this week" },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold text-navy">Today</h1>
+        <div className="flex gap-2">
+          <Link href="/book" className="btn-ghost" target="_blank">Booking page ↗</Link>
+          <Link href="/admin/jobs/new" className="btn-gold">+ New job</Link>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {stats.map((s) => (
+          <div key={s.label} className="card p-4">
+            <div className="label">{s.label}</div>
+            <div className={`font-display text-2xl font-bold ${s.warn ? "text-rose-600" : "text-navy"}`}>{s.value}</div>
+            <div className="text-xs text-slate-500">{s.sub}</div>
+          </div>
+        ))}
+      </div>
+
+      <Section title={`Today's jobs (${todays.length})`} empty="Nothing on the schedule today.">
+        {todays.map((j) => <JobRow key={j.id} job={j} href={`/admin/jobs/${j.id}`} />)}
+      </Section>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Section title="Coming up" empty="No upcoming jobs." more="/admin/calendar">
+          {upcoming.map((j) => <JobRow key={j.id} job={j} href={`/admin/jobs/${j.id}`} />)}
+        </Section>
+        <Section title="Open quotes" empty="No open quotes." more="/admin/jobs?status=QUOTE">
+          {quotes.map((j) => <JobRow key={j.id} job={j} href={`/admin/jobs/${j.id}`} />)}
+        </Section>
+      </div>
+    </div>
+  );
+}
+
+function Section({ title, empty, more, children }: { title: string; empty: string; more?: string; children: React.ReactNode[] }) {
+  return (
+    <section className="card overflow-hidden">
+      <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+        <h2 className="font-bold text-navy">{title}</h2>
+        {more && <Link href={more} className="text-sm text-sky-600 hover:underline">See all</Link>}
+      </div>
+      {children.length ? children : <p className="px-4 py-8 text-center text-sm text-slate-400">{empty}</p>}
+    </section>
+  );
+}

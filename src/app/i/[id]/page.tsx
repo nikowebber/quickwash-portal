@@ -1,0 +1,83 @@
+import { getSettings } from "@/lib/settings";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { db } from "@/lib/db";
+import { fmtDate, fmtTime, money } from "@/lib/format";
+import { jobTotals, vehicleLabel } from "@/lib/jobs";
+import { Logo } from "@/components/Logo";
+import { PrintButton } from "./PrintButton";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Invoice", robots: { index: false } };
+
+export default async function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const job = await db.job.findUnique({
+    where: { id },
+    include: { customer: true, lineItems: { include: { vehicle: true }, orderBy: { sort: "asc" } }, payments: true },
+  });
+  if (!job) notFound();
+  const st = await getSettings();
+  const t = jobTotals(job);
+  const isQuote = job.status === "QUOTE";
+
+  return (
+    <div className="min-h-dvh bg-canvas py-8 print:bg-white print:py-0">
+      <div className="card mx-auto max-w-2xl p-8 print:shadow-none print:ring-0">
+        <div className="flex items-start justify-between">
+          <div>
+            <Logo className="text-2xl" />
+            <div className="mt-1 text-sm text-slate-500">{st.phone} · {st.email}</div>
+          </div>
+          <div className="text-right">
+            <div className="font-display text-xl font-bold uppercase text-navy">{isQuote ? "Quote" : "Invoice"}</div>
+            <div className="text-sm text-slate-500">#{job.number}</div>
+            <div className="text-sm text-slate-500">{fmtDate(job.completedAt ?? job.scheduledAt ?? job.createdAt, "MMM d, yyyy")}</div>
+          </div>
+        </div>
+        <div className="mt-8 grid grid-cols-2 gap-4 text-sm">
+          <div>
+            <div className="label">Bill to</div>
+            <div className="font-semibold">{job.customer.name}</div>
+            <div className="text-slate-500">{job.customer.phone}</div>
+            <div className="text-slate-500">{job.customer.email}</div>
+          </div>
+          <div>
+            <div className="label">Service</div>
+            <div className="text-slate-600">{job.address}</div>
+            {job.scheduledAt && <div className="text-slate-500">{fmtDate(job.scheduledAt, "EEE, MMM d")} · {fmtTime(job.scheduledAt)}</div>}
+          </div>
+        </div>
+        <table className="mt-8 w-full text-sm">
+          <thead className="border-b-2 border-navy text-left text-xs uppercase tracking-wide text-slate-500">
+            <tr><th className="py-2">Description</th><th className="w-12 text-center">Qty</th><th className="w-24 text-right">Price</th><th className="w-24 text-right">Amount</th></tr>
+          </thead>
+          <tbody>
+            {job.lineItems.map((li) => (
+              <tr key={li.id} className="border-b border-slate-100">
+                <td className="py-2"><div className="font-medium">{li.name}</div>{li.vehicle && <div className="text-xs text-slate-500">{vehicleLabel(li.vehicle)}</div>}</td>
+                <td className="text-center">{li.qty}</td>
+                <td className="text-right">{money(li.unitPrice)}</td>
+                <td className="text-right">{money(li.qty * li.unitPrice)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div className="ml-auto mt-4 w-64 space-y-1 text-sm">
+          <R l="Subtotal" v={money(t.subtotal)} />
+          {job.discount > 0 && <R l="Discount" v={`−${money(job.discount)}`} />}
+          {t.tax > 0 && <R l="Tax" v={money(t.tax)} />}
+          <R l="Total" v={money(t.total)} b />
+          {!isQuote && <R l="Paid" v={money(t.paid)} />}
+          {!isQuote && <R l="Balance due" v={money(t.due)} b />}
+        </div>
+        <p className="mt-10 text-center text-sm text-slate-500">Thank you for choosing {st.businessName}! <span className="text-gold-600">Your Driveway, Our Service.</span></p>
+        <div className="mt-6 text-center print:hidden"><PrintButton /></div>
+      </div>
+    </div>
+  );
+}
+
+function R({ l, v, b }: { l: string; v: string; b?: boolean }) {
+  return <div className={`flex justify-between ${b ? "border-t border-slate-200 pt-1 font-bold text-navy" : ""}`}><span>{l}</span><span>{v}</span></div>;
+}

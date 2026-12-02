@@ -1,0 +1,28 @@
+"use client";
+import { useActionState } from "react";
+import { login } from "./actions";
+import { Logo } from "@/components/Logo";
+
+export default function LoginPage() {
+  const [error, action, pending] = useActionState(login, null);
+  return (
+    <main className="flex min-h-dvh items-center justify-center bg-navy px-4">
+      <form action={action} className="card w-full max-w-sm space-y-4 p-8">
+        <div className="text-center">
+          <Logo className="text-3xl" />
+          <p className="mt-1 text-sm text-slate-500">Team login</p>
+        </div>
+        <div>
+          <label className="label" htmlFor="email">Email</label>
+          <input id="email" name="email" type="email" autoComplete="email" required className="input" />
+        </div>
+        <div>
+          <label className="label" htmlFor="password">Password</label>
+          <input id="password" name="password" type="password" autoComplete="current-password" required className="input" />
+        </div>
+        {error && <p className="text-sm text-rose-600">{error}</p>}
+        <button className="btn-primary w-full" disabled={pending}>{pending ? "Signing in…" : "Sign in"}</button>
+      </form>
+    </main>
+  );
+}
