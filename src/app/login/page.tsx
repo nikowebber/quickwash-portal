@@ -23,6 +23,7 @@ export default function LoginPage() {
         {error && <p className="text-sm text-rose-600">{error}</p>}
         <button className="btn-primary w-full" disabled={pending}>{pending ? "Signing in…" : "Sign in"}</button>
       </form>
+      <p className="mt-6 text-center text-sm text-slate-500">Looking to book a detail? <a href="/book" className="font-semibold text-brand">Book online</a></p>
     </main>
   );
 }
