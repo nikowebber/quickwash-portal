@@ -5,7 +5,8 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { fmtDate, fmtTime, money } from "@/lib/format";
 import { jobTotals, vehicleLabel } from "@/lib/jobs";
-import { firstName, mapsHref, smsHref, telHref } from "@/lib/links";
+import { fill, templates } from "@/lib/messages";
+import { mapsHref, smsHref, telHref } from "@/lib/links";
 import { OmwButton } from "../../OmwButton";
 import { PhotoUploader } from "@/components/PhotoUploader";
 import { addNote, toggleChecklist, workerStatus } from "../../actions";
@@ -33,7 +34,7 @@ export default async function WorkerJob({ params }: { params: Promise<{ id: stri
   const c = job.customer;
   const done = job.checklist.filter((i) => i.done).length;
   const pct = job.checklist.length ? Math.round((done / job.checklist.length) * 100) : 0;
-  const omwText = `Hi ${firstName(c.name)}, this is ${settings.businessName}! We're on our way to you now. See you soon!`;
+  const omwText = fill(templates(settings).onMyWay, { businessName: settings.businessName, customerName: c.name, scheduledAt: job.scheduledAt });
   const vehicles = [...new Map(job.lineItems.filter((l) => l.vehicle).map((l) => [l.vehicle!.id, l.vehicle!])).values()];
 
   return (
