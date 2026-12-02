@@ -1,3 +1,4 @@
+import { SaveButton } from "@/components/SaveButton";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,7 +8,7 @@ import { getSettings } from "@/lib/settings";
 import { fmtDate, fmtTime, localDay, money, toLocal } from "@/lib/format";
 import { jobTotals, vehicleLabel } from "@/lib/jobs";
 import { mapsHref, smsHref, telHref } from "@/lib/links";
-import { DEFAULT_TEMPLATES, fill } from "@/lib/messages";
+import { fill, templates } from "@/lib/messages";
 import { deletePhoto } from "@/lib/photos";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { Icon } from "@/components/Icon";
@@ -59,7 +60,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
   const doneCount = job.checklist.filter((i) => i.done).length;
   const origin = `https://${h.get("host")}`;
   const ctx = { businessName: settings.businessName, customerName: c.name, scheduledAt: job.scheduledAt, total: money(t.due || t.total), link: `${origin}/i/${job.id}` };
-  const tpl = { ...DEFAULT_TEMPLATES, ...(settings as unknown as Partial<typeof DEFAULT_TEMPLATES>) };
+  const tpl = templates(settings);
   const tabHref = (k: string) => (k === "overview" ? `/admin/jobs/${job.id}` : `/admin/jobs/${job.id}?tab=${k}`);
   const counts: Record<string, number> = { payments: job.payments.length, photos: job.photos.length, notes: job.notes.length };
 
@@ -104,15 +105,17 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                   <h2 className="font-semibold">Customer</h2>
                   {c.phone && <a href={smsHref(c.phone, fill(tpl.onMyWay, ctx))} className="flex items-center gap-1.5 text-sm font-semibold uppercase text-brand"><Icon name="send" className="h-4 w-4" /> On my way</a>}
                 </div>
-                <Link href={`/admin/customers/${c.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
-                  <Icon name="customers" className="h-5 w-5 text-slate-400" />
-                  <div className="flex-1"><div className="font-medium">{c.name}</div><div className="text-sm text-slate-500">{c.phone}</div></div>
-                  {c.phone && <span className="flex gap-1">
+                <div className="flex items-center gap-1 px-4 py-3">
+                  <Link href={`/admin/customers/${c.id}`} className="flex min-w-0 flex-1 items-center gap-3">
+                    <Icon name="customers" className="h-5 w-5 text-slate-400" />
+                    <div className="min-w-0 flex-1"><div className="font-medium">{c.name}</div><div className="text-sm text-slate-500">{c.phone}</div></div>
+                  </Link>
+                  {c.phone && <>
                     <a href={telHref(c.phone)} className="rounded-full p-2 text-brand hover:bg-brand/10" aria-label="Call"><Icon name="phone" /></a>
                     <a href={smsHref(c.phone)} className="rounded-full p-2 text-brand hover:bg-brand/10" aria-label="Text"><Icon name="chat" /></a>
-                  </span>}
-                  <Icon name="chevron" className="h-4 w-4 text-slate-300" />
-                </Link>
+                  </>}
+                  <Link href={`/admin/customers/${c.id}`} aria-label="Open customer" className="p-1"><Icon name="chevron" className="h-4 w-4 text-slate-300" /></Link>
+                </div>
                 {job.address && (
                   <a href={mapsHref(job.address)} target="_blank" className="flex items-center gap-3 border-t border-slate-100 px-4 py-3 hover:bg-slate-50">
                     <Icon name="pin" className="h-5 w-5 text-slate-400" /><div className="flex-1"><div className="text-xs text-slate-400">Service address</div>{job.address}</div>
@@ -120,6 +123,9 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                 )}
                 {c.phone && job.scheduledAt && (
                   <a href={smsHref(c.phone, fill(tpl.reminder, ctx))} className="flex items-center gap-3 border-t border-slate-100 px-4 py-3 text-sm text-brand hover:bg-slate-50"><Icon name="chat" className="h-5 w-5" /> Send appointment reminder</a>
+                )}
+                {c.phone && job.lineItems.length > 0 && (
+                  <a href={smsHref(c.phone, fill(tpl.invoice, ctx))} className="flex items-center gap-3 border-t border-slate-100 px-4 py-3 text-sm text-brand hover:bg-slate-50"><Icon name="send" className="h-5 w-5" /> Text {job.status === "QUOTE" ? "quote" : "invoice"} link</a>
                 )}
               </section>
 
@@ -310,7 +316,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
               <textarea name="customerNotes" defaultValue={job.customerNotes ?? ""} rows={3} className="input" />
               <label className="label">Internal (team only)</label>
               <textarea name="internalNotes" defaultValue={job.internalNotes ?? ""} rows={3} className="input" />
-              <button className="btn-primary">Save notes</button>
+              <SaveButton label="Save notes" />
             </form>
           </section>
           {job.notes.length > 0 && (

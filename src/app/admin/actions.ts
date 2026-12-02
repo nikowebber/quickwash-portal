@@ -87,6 +87,7 @@ export async function createJob(fd: FormData) {
 
   const job = await db.job.create({
     data: {
+      taxRate: (await getSettings()).defaultTaxRate,
       customerId,
       status: scheduledAt ? "SCHEDULED" : "QUOTE",
       scheduledAt,
@@ -285,7 +286,85 @@ export async function saveSettings(fd: FormData) {
       bookingDaysOut: Number(fd.get("bookingDaysOut")) || 30,
       openDays: fd.getAll("openDays").map(String).join(","),
       defaultChecklist: String(fd.get("defaultChecklist") ?? ""),
+      address: str(fd, "address") ?? "",
+      website: str(fd, "website") ?? "",
+      tagline: str(fd, "tagline") ?? "",
+      defaultTaxRate: Math.round(parseFloat(String(fd.get("defaultTaxRate") || "0")) * 100) || 0,
+      depositType: ["percent", "fixed"].includes(String(fd.get("depositType"))) ? String(fd.get("depositType")) : "none",
+      depositValue: String(fd.get("depositType")) === "fixed" ? toCents(fd.get("depositValue")) : Math.max(0, Math.min(100, Number(fd.get("depositValue")) || 0)),
+      invoiceTerms: str(fd, "invoiceTerms") ?? "",
+      onMyWay: str(fd, "onMyWay") ?? "",
+      reminder: str(fd, "reminder") ?? "",
+      invoice: str(fd, "invoice") ?? "",
     },
   });
-  revalidatePath("/admin/settings");
+  revalidatePath("/admin", "layout");
+}
+
+/* ---------- categories & service order ---------- */
+
+export async function saveCategory(fd: FormData) {
+  await requireOwner();
+  const id = str(fd, "id");
+  const name = str(fd, "name");
+  if (!name) return;
+  if (id) await db.serviceCategory.update({ where: { id }, data: { name } });
+  else {
+    const last = await db.serviceCategory.aggregate({ _max: { sort: true } });
+    await db.serviceCategory.create({ data: { name, sort: (last._max.sort ?? 0) + 1 } });
+  }
+  revalidatePath("/admin/services");
+}
+
+export async function deleteCategory(fd: FormData) {
+  await requireOwner();
+  const id = String(fd.get("id"));
+  const count = await db.service.count({ where: { categoryId: id } });
+  if (count === 0) await db.serviceCategory.delete({ where: { id } });
+  revalidatePath("/admin/services");
+}
+
+/** Swap an item with its neighbour. kind = "category" | "service". */
+export async function moveItem(fd: FormData) {
+  await requireOwner();
+  const id = String(fd.get("id"));
+  const dir = fd.get("dir") === "up" ? -1 : 1;
+  if (fd.get("kind") === "category") {
+    const list = await db.serviceCategory.findMany({ orderBy: [{ sort: "asc" }, { name: "asc" }] });
+    await reorder(list, id, dir, (cid, sort) => db.serviceCategory.update({ where: { id: cid }, data: { sort } }));
+  } else {
+    const svc = await db.service.findUniqueOrThrow({ where: { id } });
+    const list = await db.service.findMany({ where: { categoryId: svc.categoryId }, orderBy: [{ sort: "asc" }, { name: "asc" }] });
+    await reorder(list, id, dir, (sid, sort) => db.service.update({ where: { id: sid }, data: { sort } }));
+  }
+  revalidatePath("/admin/services");
+}
+
+async function reorder(list: { id: string }[], id: string, dir: number, save: (id: string, sort: number) => Promise<unknown>) {
+  const i = list.findIndex((x) => x.id === id);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  await db.$transaction(list.map((x, k) => save(x.id, k) as never));
+}
+
+export async function deleteService(fd: FormData) {
+  await requireOwner();
+  const id = String(fd.get("id"));
+  const used = await db.lineItem.count({ where: { serviceId: id } });
+  // Keep services that past jobs point to; hide them instead so history stays intact.
+  if (used > 0) await db.service.update({ where: { id }, data: { active: false, bookable: false } });
+  else await db.service.delete({ where: { id } });
+  revalidatePath("/admin/services");
+  redirect("/admin/services");
+}
+
+export async function duplicateService(fd: FormData) {
+  await requireOwner();
+  const s = await db.service.findUniqueOrThrow({ where: { id: String(fd.get("id")) } });
+  const { id: _id, ...rest } = s;
+  void _id;
+  const copy = await db.service.create({ data: { ...rest, name: `${s.name} (copy)`, sort: s.sort + 1 } });
+  revalidatePath("/admin/services");
+  redirect(`/admin/services?edit=${copy.id}`);
 }

@@ -57,6 +57,7 @@ export async function submitBooking(input: BookingInput): Promise<{ ok: true; nu
 
   const job = await db.job.create({
     data: {
+      taxRate: st.defaultTaxRate,
       customerId: customer.id,
       status: "SCHEDULED",
       source: "online",

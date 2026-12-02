@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { fmtDate, fmtTime, money } from "@/lib/format";
-import { jobTotals, vehicleLabel } from "@/lib/jobs";
+import { depositFor, jobTotals, vehicleLabel } from "@/lib/jobs";
 import { Badge, Logo } from "@/components/Logo";
 import { PrintButton } from "./PrintButton";
 
@@ -20,6 +20,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const st = await getSettings();
   const t = jobTotals(job);
   const isQuote = job.status === "QUOTE";
+  const deposit = isQuote ? depositFor(t.total, st) : 0;
 
   return (
     <div className="min-h-dvh bg-canvas py-8 print:bg-white print:py-0">
@@ -27,7 +28,8 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         <div className="flex items-start justify-between">
           <div>
             <div className="flex items-center gap-3"><Badge className="h-14 w-14" /><Logo className="h-7" /></div>
-            <div className="mt-1 text-sm text-slate-500">{st.phone} · {st.email}</div>
+            <div className="mt-1 text-sm text-slate-500">{[st.phone, st.email, st.website].filter(Boolean).join(" · ")}</div>
+            {st.address && <div className="text-sm text-slate-500">{st.address}</div>}
           </div>
           <div className="text-right">
             <div className="font-display text-xl font-bold uppercase text-navy">{isQuote ? "Quote" : "Invoice"}</div>
@@ -70,8 +72,10 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           <R l="Total" v={money(t.total)} b />
           {!isQuote && <R l="Paid" v={money(t.paid)} />}
           {!isQuote && <R l="Balance due" v={money(t.due)} b />}
+          {deposit > 0 && <R l="Deposit to book" v={money(deposit)} b />}
         </div>
-        <p className="mt-10 text-center text-sm text-slate-500">Thank you for choosing {st.businessName}! <span className="text-gold-600">Your Driveway, Our Service.</span></p>
+        {st.invoiceTerms && <p className="mt-8 whitespace-pre-line border-t border-slate-100 pt-4 text-sm text-slate-500">{st.invoiceTerms}</p>}
+        <p className="mt-6 text-center text-sm text-slate-500">Thank you for choosing {st.businessName}!{st.tagline && <> <span className="text-gold-600">{st.tagline}</span></>}</p>
         <div className="mt-6 text-center print:hidden"><PrintButton /></div>
       </div>
     </div>

@@ -19,3 +19,14 @@ export function fill(template: string, c: Ctx) {
     .replaceAll("{total}", c.total ?? "")
     .replaceAll("{link}", c.link ?? "");
 }
+
+type TemplateSettings = { onMyWay?: string | null; reminder?: string | null; invoice?: string | null };
+
+/** The owner's saved text templates, falling back to the defaults for any left blank. */
+export function templates(s: TemplateSettings) {
+  return {
+    onMyWay: s.onMyWay?.trim() || DEFAULT_TEMPLATES.onMyWay,
+    reminder: s.reminder?.trim() || DEFAULT_TEMPLATES.reminder,
+    invoice: s.invoice?.trim() || DEFAULT_TEMPLATES.invoice,
+  };
+}

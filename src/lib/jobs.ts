@@ -20,3 +20,10 @@ export const jobInclude = {
 export function vehicleLabel(v: { year?: string | null; make: string; model: string; color?: string | null }) {
   return [v.year, v.make, v.model].filter(Boolean).join(" ") + (v.color ? ` · ${v.color}` : "");
 }
+
+/** Deposit owed to book, from the owner's deposit rule. Cents. */
+export function depositFor(total: number, s: { depositType: string; depositValue: number }) {
+  if (s.depositType === "percent") return Math.round((total * Math.min(100, s.depositValue)) / 100);
+  if (s.depositType === "fixed") return Math.min(total, s.depositValue);
+  return 0;
+}
