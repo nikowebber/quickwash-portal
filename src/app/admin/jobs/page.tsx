@@ -32,10 +32,10 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-navy">Jobs</h1>
-        <div className="flex gap-2">
-          <form><input name="q" defaultValue={q} placeholder="Search customer, car, address" className="input w-64" />{status !== "ALL" && <input type="hidden" name="status" value={status} />}</form>
-          <Link href="/admin/jobs/new" className="btn-gold">+ New job</Link>
+        <h1 className="hidden text-2xl font-bold text-ink md:block">Jobs</h1>
+        <div className="flex w-full gap-2 md:w-auto">
+          <form className="flex-1 md:flex-none"><input name="q" defaultValue={q} placeholder="Search customer, car, address" className="input md:w-64" />{status !== "ALL" && <input type="hidden" name="status" value={status} />}</form>
+          <Link href="/admin/jobs/new" className="btn-primary hidden md:inline-flex">+ New job</Link>
         </div>
       </div>
       <div className="card overflow-hidden">
@@ -44,7 +44,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
             <Link
               key={t.key}
               href={t.key === "ALL" ? "/admin/jobs" : `/admin/jobs?status=${t.key}`}
-              className={`whitespace-nowrap border-b-2 px-4 py-3 text-sm font-semibold uppercase tracking-wide ${status === t.key ? "border-navy text-navy" : "border-transparent text-slate-400 hover:text-slate-600"}`}
+              className={`whitespace-nowrap border-b-2 px-4 py-3 text-sm font-semibold uppercase tracking-wide ${status === t.key ? "border-brand text-brand" : "border-transparent text-slate-400 hover:text-slate-600"}`}
             >
               {t.label} <span className="ml-1 rounded bg-slate-100 px-1.5 text-xs text-slate-500">{count(t.key)}</span>
             </Link>

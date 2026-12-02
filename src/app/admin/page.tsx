@@ -34,11 +34,11 @@ export default async function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-navy">Today</h1>
+      <div className="hidden flex-wrap items-center justify-between gap-3 md:flex">
+        <h1 className="hidden text-2xl font-bold text-ink md:block">Today</h1>
         <div className="flex gap-2">
           <Link href="/book" className="btn-ghost" target="_blank">Booking page ↗</Link>
-          <Link href="/admin/jobs/new" className="btn-gold">+ New job</Link>
+          <Link href="/admin/jobs/new" className="btn-primary">+ New job</Link>
         </div>
       </div>
 
@@ -46,7 +46,7 @@ export default async function Dashboard() {
         {stats.map((s) => (
           <div key={s.label} className="card p-4">
             <div className="label">{s.label}</div>
-            <div className={`font-display text-2xl font-bold ${s.warn ? "text-rose-600" : "text-navy"}`}>{s.value}</div>
+            <div className={`font-display text-2xl font-bold ${s.warn ? "text-rose-600" : "text-ink"}`}>{s.value}</div>
             <div className="text-xs text-slate-500">{s.sub}</div>
           </div>
         ))}
@@ -71,8 +71,8 @@ function Section({ title, empty, more, children }: { title: string; empty: strin
   return (
     <section className="card overflow-hidden">
       <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-        <h2 className="font-bold text-navy">{title}</h2>
-        {more && <Link href={more} className="text-sm text-sky-600 hover:underline">See all</Link>}
+        <h2 className="font-bold text-ink">{title}</h2>
+        {more && <Link href={more} className="text-sm text-brand hover:underline">See all</Link>}
       </div>
       {children.length ? children : <p className="px-4 py-8 text-center text-sm text-slate-400">{empty}</p>}
     </section>

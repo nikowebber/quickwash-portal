@@ -1,10 +1,10 @@
 import type { JobStatus } from "@prisma/client";
 
 const STEPS: { key: JobStatus; label: string; on: string }[] = [
-  { key: "QUOTE", label: "Quote", on: "bg-slate-500" },
-  { key: "SCHEDULED", label: "Scheduled", on: "bg-sky-600" },
-  { key: "IN_PROGRESS", label: "In Progress", on: "bg-gold-600" },
-  { key: "COMPLETED", label: "Completed", on: "bg-emerald-500" },
+  { key: "QUOTE", label: "Quote", on: "bg-slate-400" },
+  { key: "SCHEDULED", label: "Scheduled", on: "bg-brand" },
+  { key: "IN_PROGRESS", label: "In Progress", on: "bg-gold !text-ink" },
+  { key: "COMPLETED", label: "Completed", on: "bg-ok" },
 ];
 
 export function StatusStepper({ status }: { status: JobStatus }) {

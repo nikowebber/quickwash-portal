@@ -12,7 +12,7 @@ export default async function NewJobPage({ searchParams }: { searchParams: Promi
   ]);
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <h1 className="text-2xl font-bold text-navy">New job</h1>
+      <h1 className="hidden text-2xl font-bold text-ink md:block">New job</h1>
       <NewJobForm customers={customers} services={services} workers={workers.map((w) => ({ id: w.id, name: w.name }))} initialCustomer={customer} />
     </div>
   );

@@ -12,12 +12,12 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-navy">Team</h1>
-        <Link href="/admin/team?edit=new" className="btn-gold">+ Team member</Link>
+        <h1 className="hidden text-2xl font-bold text-ink md:block">Team</h1>
+        <Link href="/admin/team?edit=new" className="btn-primary">+ Team member</Link>
       </div>
       {edit && (
         <section className="card p-5">
-          <h2 className="mb-3 font-bold text-navy">{editing ? `Edit ${editing.name}` : "New team member"}</h2>
+          <h2 className="mb-3 font-bold text-ink">{editing ? `Edit ${editing.name}` : "New team member"}</h2>
           <UserForm u={editing} />
         </section>
       )}
@@ -25,10 +25,10 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
         {users.map((u) => (
           <Link key={u.id} href={`/admin/team?edit=${u.id}`} className={`flex items-center gap-3 border-b border-slate-100 px-4 py-3 last:border-0 hover:bg-slate-50 ${u.active ? "" : "opacity-50"}`}>
             <span className="h-3 w-3 rounded-full" style={{ background: u.color }} />
-            <span className="flex-1"><span className="font-semibold text-navy">{u.name}</span> <span className="text-sm text-slate-500">{u.email}</span></span>
+            <span className="flex-1"><span className="font-semibold text-ink">{u.name}</span> <span className="text-sm text-slate-500">{u.email}</span></span>
             <span className="text-sm text-slate-500">{u._count.jobs} jobs</span>
             {u.payRate > 0 && <span className="chip bg-emerald-50 text-emerald-700">{u.payRate}% pay</span>}
-            <span className={`chip ${u.role === "OWNER" ? "bg-gold/30 text-navy" : "bg-sky/20 text-navy"}`}>{u.role === "OWNER" ? "Admin" : "Worker"}</span>
+            <span className={`chip ${u.role === "OWNER" ? "bg-gold/30 text-ink" : "bg-brand/15 text-ink"}`}>{u.role === "OWNER" ? "Admin" : "Worker"}</span>
           </Link>
         ))}
       </div>

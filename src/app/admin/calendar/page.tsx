@@ -10,8 +10,8 @@ const START_H = 7, END_H = 20, PX = 52; // px per hour
 
 const COLORS = {
   QUOTE: "bg-slate-100 border-slate-400 text-slate-700",
-  SCHEDULED: "bg-sky/20 border-sky-600 text-navy",
-  IN_PROGRESS: "bg-gold/30 border-gold-600 text-navy",
+  SCHEDULED: "bg-brand/15 border-brand text-ink",
+  IN_PROGRESS: "bg-gold/30 border-gold-600 text-ink",
   COMPLETED: "bg-emerald-50 border-emerald-500 text-emerald-900",
   CANCELED: "bg-rose-50 border-rose-400 text-rose-700 line-through",
 } as const;
@@ -40,7 +40,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-2 text-2xl font-bold text-navy">{format(monday, "MMMM yyyy")}</h1>
+        <h1 className="mr-2 text-xl font-bold text-ink md:text-2xl">{format(monday, "MMMM yyyy")}</h1>
         <Link href={q(addDays(monday, -7))} className="btn-ghost px-3">‹</Link>
         <Link href={`/admin/calendar${crew ? `?crew=${crew}` : ""}`} className="btn-ghost">Today</Link>
         <Link href={q(addDays(monday, 7))} className="btn-ghost px-3">›</Link>
@@ -65,7 +65,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           {days.map((x) => (
             <div key={iso(x)} className="py-2 text-center">
               <div className="text-xs font-semibold uppercase text-slate-500">{format(x, "EEE")}</div>
-              <div className={`mx-auto mt-0.5 flex h-9 w-9 items-center justify-center rounded-full font-display text-lg font-bold ${iso(x) === today ? "bg-navy text-white" : "text-navy"}`}>{format(x, "d")}</div>
+              <div className={`mx-auto mt-0.5 flex h-9 w-9 items-center justify-center rounded-full font-display text-lg font-bold ${iso(x) === today ? "bg-navy text-white" : "text-ink"}`}>{format(x, "d")}</div>
             </div>
           ))}
         </div>
@@ -104,7 +104,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           const dayJobs = jobs.filter((j) => localDay(j.scheduledAt!) === iso(x));
           return (
             <div key={iso(x)} className="card overflow-hidden">
-              <div className={`px-4 py-2 text-sm font-semibold ${iso(x) === today ? "bg-navy text-white" : "bg-slate-50 text-navy"}`}>{format(x, "EEEE, MMM d")}</div>
+              <div className={`px-4 py-2 text-sm font-semibold ${iso(x) === today ? "bg-navy text-white" : "bg-slate-50 text-ink"}`}>{format(x, "EEEE, MMM d")}</div>
               {dayJobs.length ? dayJobs.map((j) => (
                 <Link key={j.id} href={`/admin/jobs/${j.id}`} className="flex gap-3 border-t border-slate-100 px-4 py-2 text-sm">
                   <span className="w-16 text-slate-500">{format(toLocal(j.scheduledAt!), "h:mm a")}</span>
