@@ -207,7 +207,7 @@ export async function addPayment(fd: FormData) {
   await requireOwner();
   const jobId = String(fd.get("jobId"));
   await db.payment.create({
-    data: { jobId, amount: toCents(fd.get("amount")), tip: toCents(fd.get("tip")), method: String(fd.get("method") ?? "card"), note: str(fd, "note") },
+    data: { jobId, amount: toCents(fd.get("amount")), tip: toCents(fd.get("tip")), method: String(fd.get("method") ?? "cash"), title: str(fd, "title"), note: str(fd, "note") },
   });
   revalidatePath("/admin", "layout");
 }
