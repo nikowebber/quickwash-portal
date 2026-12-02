@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireOwner } from "@/lib/auth";
-import { Logo } from "@/components/Logo";
+import { Badge, Logo } from "@/components/Logo";
 import { AdminNav } from "./AdminNav";
 import { logout } from "../login/actions";
 
@@ -10,7 +10,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     <div className="min-h-dvh">
       <header className="sticky top-0 z-30 bg-navy text-white shadow">
         <div className="mx-auto flex max-w-7xl items-center gap-4 px-4">
-          <Link href="/admin" className="py-3"><Logo light /></Link>
+          <Link href="/admin" className="flex items-center gap-2 py-3"><Badge className="h-8 w-8" /><Logo light className="h-5" /></Link>
           <AdminNav />
           <div className="ml-auto hidden items-center gap-3 text-sm sm:flex">
             <Link href="/worker" className="text-white/70 hover:text-white">Worker view</Link>

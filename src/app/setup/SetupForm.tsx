@@ -1,7 +1,7 @@
 "use client";
 import { useActionState } from "react";
 import { createFirstAdmin } from "./actions";
-import { Logo } from "@/components/Logo";
+import { Badge, Logo } from "@/components/Logo";
 
 export function SetupForm() {
   const [error, action, pending] = useActionState(createFirstAdmin, null);
@@ -9,7 +9,7 @@ export function SetupForm() {
     <main className="flex min-h-dvh items-center justify-center bg-navy px-4">
       <form action={action} className="card w-full max-w-sm space-y-4 p-8">
         <div className="text-center">
-          <Logo className="text-3xl" />
+          <Badge className="mx-auto mb-3 h-20 w-20" /><Logo className="mx-auto h-8" />
           <p className="mt-1 text-sm text-slate-500">Welcome! Create your admin login.</p>
         </div>
         <div><label className="label" htmlFor="name">Your name</label><input id="name" name="name" required className="input" autoComplete="name" /></div>
