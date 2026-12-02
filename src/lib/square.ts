@@ -120,11 +120,11 @@ export async function revokeAndForget() {
 
 /* ---------- API ---------- */
 
-type SqErr = { errors?: { code?: string; detail?: string; field?: string }[] };
+type SqErr = { errors?: { code?: string; detail?: string; field?: string }[]; message?: string; type?: string };
 
 export class SquareError extends Error {
   constructor(public body: SqErr, public status: number) {
-    super(body.errors?.map((e) => e.detail ?? e.code).join("; ") || `Square error ${status}`);
+    super(body.errors?.map((e) => e.detail ?? e.code).join("; ") || body.message || `Square error ${status}`);
   }
 }
 

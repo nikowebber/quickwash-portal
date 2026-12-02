@@ -10,6 +10,7 @@ const ERRORS: Record<string, string> = {
   not_configured: "Square keys aren't set up on the server yet (see the steps below).",
   state: "That sign-in link expired. Please try Connect Square again.",
   connect_failed: "Square didn't accept the connection. Please try again.",
+  bad_secret: "Square rejected the app secret. In your Square app (Production), open OAuth, copy the Application secret (starts with sq0csp-), paste it into SQUARE_APP_SECRET in Vercel, redeploy, then connect again.",
   bad_keys: "One of the Square keys in Vercel looks wrong (details below).",
 };
 
@@ -21,7 +22,7 @@ function SquareMark() {
   );
 }
 
-export default async function IntegrationsPage({ searchParams }: { searchParams: Promise<{ connected?: string; error?: string; disconnected?: string }> }) {
+export default async function IntegrationsPage({ searchParams }: { searchParams: Promise<{ connected?: string; error?: string; disconnected?: string; detail?: string }> }) {
   const q = await searchParams;
   const cfg = squareConfig();
   const conn = cfg.configured ? await getConnection() : null;
@@ -38,7 +39,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
       <h1 className="hidden text-2xl font-bold text-ink md:block">Integrations</h1>
       {q.connected && <div className="rounded-md bg-ok/10 px-4 py-3 text-sm font-medium text-ok">Square is connected.</div>}
       {q.disconnected && <div className="rounded-md bg-slate-100 px-4 py-3 text-sm text-slate-600">Square was disconnected.</div>}
-      {q.error && <div className="rounded-md bg-rose-50 px-4 py-3 text-sm text-rose-700">{ERRORS[q.error] ?? q.error}</div>}
+      {q.error && <div className="rounded-md bg-rose-50 px-4 py-3 text-sm text-rose-700">{ERRORS[q.error] ?? q.error}{q.detail && <span className="mt-1 block text-xs">Square said: {q.detail}</span>}</div>}
 
       {cfg.keyProblem && <div className="rounded-md bg-rose-50 px-4 py-3 text-sm text-rose-700"><b>Check your Square keys in Vercel:</b> {cfg.keyProblem} After fixing it, redeploy.</div>}
       <section className="card overflow-hidden">
