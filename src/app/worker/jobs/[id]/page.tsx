@@ -7,6 +7,7 @@ import { fmtDate, fmtTime, money } from "@/lib/format";
 import { jobTotals, vehicleLabel } from "@/lib/jobs";
 import { firstName, mapsHref, smsHref, telHref } from "@/lib/links";
 import { OmwButton } from "../../OmwButton";
+import { PhotoUploader } from "@/components/PhotoUploader";
 import { addNote, toggleChecklist, workerStatus } from "../../actions";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +24,7 @@ export default async function WorkerJob({ params }: { params: Promise<{ id: stri
       assignments: { include: { user: true } },
       checklist: { orderBy: { sort: "asc" } },
       notes: { include: { author: true }, orderBy: { createdAt: "desc" } },
+      photos: { select: { id: true, kind: true }, orderBy: { createdAt: "asc" } },
     },
   });
   if (!job || (s.role !== "OWNER" && !job.assignments.some((a) => a.userId === s.uid))) notFound();
@@ -100,6 +102,21 @@ export default async function WorkerJob({ params }: { params: Promise<{ id: stri
             </li>
           ))}
         </ul>
+      </section>
+
+      <section className="rounded-xl border border-white/10 bg-white/5 p-4">
+        <div className="mb-3 text-[11px] font-semibold uppercase tracking-widest text-slate-400">Photos ({job.photos.length})</div>
+        <PhotoUploader jobId={job.id} dark />
+        {job.photos.length > 0 && (
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            {job.photos.map((p) => (
+              <a key={p.id} href={`/api/photos/${p.id}`} target="_blank" className="relative">
+                <img src={`/api/photos/${p.id}`} alt={`${p.kind} photo`} className="aspect-square w-full rounded-lg object-cover" loading="lazy" />
+                <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1.5 text-[10px] uppercase">{p.kind}</span>
+              </a>
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="rounded-xl border border-white/10 bg-white/5 p-4">

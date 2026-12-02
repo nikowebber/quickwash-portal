@@ -40,9 +40,17 @@ export const STATUS_LABEL = {
 } as const;
 
 export const STATUS_STYLE = {
-  QUOTE: "bg-slate-200 text-slate-700",
-  SCHEDULED: "bg-sky-100 text-sky-800",
-  IN_PROGRESS: "bg-amber-100 text-amber-800",
-  COMPLETED: "bg-emerald-100 text-emerald-800",
-  CANCELED: "bg-rose-100 text-rose-700",
+  QUOTE: "bg-slate-400 text-white",
+  SCHEDULED: "bg-brand text-white",
+  IN_PROGRESS: "bg-gold text-navy",
+  COMPLETED: "bg-ok text-white",
+  CANCELED: "bg-rose-500 text-white",
+} as const;
+
+export const STATUS_BORDER = {
+  QUOTE: "border-slate-400",
+  SCHEDULED: "border-brand",
+  IN_PROGRESS: "border-gold",
+  COMPLETED: "border-ok",
+  CANCELED: "border-rose-500",
 } as const;

@@ -115,6 +115,7 @@ model Job {
   payments    Payment[]
   notes       JobNote[]
   checklist   ChecklistItem[]
+  photos      JobPhoto[]
 }
 
 model LineItem {
@@ -182,4 +183,19 @@ model Settings {
   bookingDaysOut Int   @default(30)
   openDays      String @default("1,2,3,4,5,6") // 0=Sun
   defaultChecklist String @default("Walkaround photos (before)\nPre-rinse & wheels\nFoam & contact wash\nDry & protect\nInterior vacuum & wipe\nGlass inside & out\nWalkaround photos (after)\nCustomer walkthrough")
+}
+
+model JobPhoto {
+  id        String   @id @default(cuid())
+  jobId     String
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  kind      String   @default("before") // before | after | damage | other
+  mime      String   @default("image/jpeg")
+  data      Bytes
+  width     Int?
+  height    Int?
+  uploadedBy String?
+  createdAt DateTime @default(now())
+
+  @@index([jobId])
 }

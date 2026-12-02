@@ -9,16 +9,16 @@ export default async function SettingsPage() {
   const open = s.openDays.split(",").map(Number);
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <h1 className="text-2xl font-bold text-navy">Settings</h1>
+      <h1 className="hidden text-2xl font-bold text-ink md:block">Settings</h1>
       <form action={saveSettings} className="space-y-4">
         <section className="card grid gap-3 p-5 sm:grid-cols-3">
-          <h2 className="font-bold text-navy sm:col-span-3">Business</h2>
+          <h2 className="font-bold text-ink sm:col-span-3">Business</h2>
           <div><label className="label">Name</label><input name="businessName" defaultValue={s.businessName} className="input" /></div>
           <div><label className="label">Phone</label><input name="phone" defaultValue={s.phone} className="input" /></div>
           <div><label className="label">Email</label><input name="email" defaultValue={s.email} className="input" /></div>
         </section>
         <section className="card grid gap-3 p-5 sm:grid-cols-3">
-          <h2 className="font-bold text-navy sm:col-span-3">Online booking</h2>
+          <h2 className="font-bold text-ink sm:col-span-3">Online booking</h2>
           <div><label className="label">First start (hour, 24h)</label><input name="openHour" type="number" min={0} max={23} defaultValue={s.openHour} className="input" /></div>
           <div><label className="label">Must finish by (hour)</label><input name="closeHour" type="number" min={1} max={24} defaultValue={s.closeHour} className="input" /></div>
           <div><label className="label">Time slot step (min)</label><input name="slotMins" type="number" step={15} defaultValue={s.slotMins} className="input" /></div>
@@ -30,7 +30,7 @@ export default async function SettingsPage() {
           </div>
         </section>
         <section className="card space-y-2 p-5">
-          <h2 className="font-bold text-navy">Default job checklist</h2>
+          <h2 className="font-bold text-ink">Default job checklist</h2>
           <p className="text-sm text-slate-500">One step per line. New jobs get this checklist in the worker app.</p>
           <textarea name="defaultChecklist" defaultValue={s.defaultChecklist} rows={9} className="input font-mono" />
         </section>

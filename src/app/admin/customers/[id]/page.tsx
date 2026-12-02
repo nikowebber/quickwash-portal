@@ -24,25 +24,25 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <Link href="/admin/customers" className="text-sm text-sky-600">← Customers</Link>
-        <h1 className="flex-1 text-2xl font-bold text-navy">{c.name}</h1>
+        <Link href="/admin/customers" className="hidden text-sm text-brand md:inline">← Customers</Link>
+        <h1 className="hidden flex-1 text-2xl font-bold text-ink md:block">{c.name}</h1>
         {c.phone && <a href={telHref(c.phone)} className="btn-ghost">Call</a>}
         {c.phone && <a href={smsHref(c.phone)} className="btn-ghost">Text</a>}
-        <Link href={`/admin/jobs/new?customer=${c.id}`} className="btn-gold">+ New job</Link>
+        <Link href={`/admin/jobs/new?customer=${c.id}`} className="btn-primary">+ New job</Link>
       </div>
       <div className="grid grid-cols-3 gap-3">
-        <div className="card p-4"><div className="label">Jobs</div><div className="font-display text-2xl font-bold text-navy">{c.jobs.length}</div></div>
-        <div className="card p-4"><div className="label">Lifetime</div><div className="font-display text-2xl font-bold text-navy">{money(spent)}</div></div>
-        <div className="card p-4"><div className="label">Owes</div><div className={`font-display text-2xl font-bold ${owed ? "text-rose-600" : "text-navy"}`}>{money(owed)}</div></div>
+        <div className="card p-4"><div className="label">Jobs</div><div className="font-display text-2xl font-bold text-ink">{c.jobs.length}</div></div>
+        <div className="card p-4"><div className="label">Lifetime</div><div className="font-display text-2xl font-bold text-ink">{money(spent)}</div></div>
+        <div className="card p-4"><div className="label">Owes</div><div className={`font-display text-2xl font-bold ${owed ? "text-rose-600" : "text-ink"}`}>{money(owed)}</div></div>
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="card p-5"><h2 className="mb-3 font-bold text-navy">Details</h2><CustomerForm c={c} /></section>
+        <section className="card p-5"><h2 className="mb-3 font-bold text-ink">Details</h2><CustomerForm c={c} /></section>
         <section className="card p-5">
-          <h2 className="mb-3 font-bold text-navy">Vehicles</h2>
+          <h2 className="mb-3 font-bold text-ink">Vehicles</h2>
           <ul className="space-y-2">
             {c.vehicles.map((v) => (
               <li key={v.id} className="flex items-center justify-between rounded-md bg-slate-50 px-3 py-2 text-sm">
-                <span>{vehicleLabel(v)} {v.size === "LARGE" && <span className="chip bg-gold/30 text-navy">Large SUV</span>}</span>
+                <span>{vehicleLabel(v)} {v.size === "LARGE" && <span className="chip bg-gold/30 text-ink">Large SUV</span>}</span>
                 <form action={deleteVehicle}><input type="hidden" name="id" value={v.id} /><button className="text-xs text-rose-500">Remove</button></form>
               </li>
             ))}
@@ -59,7 +59,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
         </section>
       </div>
       <section className="card overflow-hidden">
-        <h2 className="border-b border-slate-100 px-4 py-3 font-bold text-navy">Job history</h2>
+        <h2 className="border-b border-slate-100 px-4 py-3 font-bold text-ink">Job history</h2>
         {c.jobs.length ? c.jobs.map((j) => <JobRow key={j.id} job={j} href={`/admin/jobs/${j.id}`} />) : <p className="px-4 py-8 text-center text-sm text-slate-400">No jobs yet.</p>}
       </section>
     </div>

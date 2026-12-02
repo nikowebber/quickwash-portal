@@ -8,9 +8,11 @@ const roboto = Roboto({ variable: "--font-roboto", subsets: ["latin"], weight: [
 export const metadata: Metadata = {
   title: { default: "Quickwash", template: "%s · Quickwash" },
   description: "Quickwash mobile detailing: Your Driveway, Our Service.",
+  appleWebApp: { capable: true, title: "Quickwash", statusBarStyle: "default" },
+  formatDetection: { telephone: false },
 };
 
-export const viewport: Viewport = { themeColor: "#001943" };
+export const viewport: Viewport = { themeColor: "#3a87de", viewportFit: "cover", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

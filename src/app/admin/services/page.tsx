@@ -14,26 +14,26 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-navy">Products & services</h1>
-        <Link href="/admin/services?edit=new" className="btn-gold">+ Service</Link>
+        <h1 className="hidden text-2xl font-bold text-ink md:block">Products & services</h1>
+        <Link href="/admin/services?edit=new" className="btn-primary">+ Service</Link>
       </div>
       {edit && (
         <section className="card p-5">
-          <h2 className="mb-3 font-bold text-navy">{editing ? `Edit ${editing.name}` : "New service"}</h2>
+          <h2 className="mb-3 font-bold text-ink">{editing ? `Edit ${editing.name}` : "New service"}</h2>
           <ServiceForm s={editing} cats={cats} />
         </section>
       )}
       {cats.map((c) => (
         <section key={c.id} className="card overflow-hidden">
-          <h2 className="bg-slate-50 px-4 py-3 font-bold text-navy">{c.name}</h2>
+          <h2 className="bg-slate-50 px-4 py-3 font-bold text-ink">{c.name}</h2>
           {c.services.map((s) => (
             <Link key={s.id} href={`/admin/services?edit=${s.id}`} className={`block border-t border-slate-100 px-4 py-3 hover:bg-slate-50 ${s.active ? "" : "opacity-50"}`}>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-semibold text-navy">{s.name}</span>
+                <span className="font-semibold text-ink">{s.name}</span>
                 <span className="chip bg-emerald-50 text-emerald-700">Sedan/SUV {money(s.priceStandard)}</span>
                 {s.priceLarge != null && <span className="chip bg-emerald-50 text-emerald-700">Large SUV {money(s.priceLarge)}</span>}
                 {s.durationMins > 0 && <span className="chip bg-slate-100 text-slate-600">{s.durationMins} min</span>}
-                {s.bookable ? <span className="chip bg-sky/20 text-navy">Online booking</span> : <span className="chip bg-slate-100 text-slate-500">Staff only</span>}
+                {s.bookable ? <span className="chip bg-brand/15 text-ink">Online booking</span> : <span className="chip bg-slate-100 text-slate-500">Staff only</span>}
                 {!s.active && <span className="chip bg-rose-50 text-rose-600">Hidden</span>}
               </div>
               {s.description && <p className="mt-1 line-clamp-2 text-sm text-slate-500">{s.description}</p>}

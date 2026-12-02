@@ -27,14 +27,14 @@ export function NewJobForm({ customers, services, workers, initialCustomer }: { 
     <form action={createJob} className="space-y-4">
       <fieldset className="card space-y-3 p-5">
         <legend className="sr-only">Customer</legend>
-        <h2 className="font-bold text-navy">Customer</h2>
+        <h2 className="font-bold text-ink">Customer</h2>
         {customer ? (
           <div className="flex items-center justify-between rounded-md bg-slate-50 p-3">
             <div>
               <div className="font-semibold">{customer.name}</div>
               <div className="text-sm text-slate-500">{[customer.phone, customer.address].filter(Boolean).join(" · ")}</div>
             </div>
-            <button type="button" className="text-sm text-sky-600" onClick={() => { setCustomerId(""); setVehicleId(""); }}>Change</button>
+            <button type="button" className="text-sm text-brand" onClick={() => { setCustomerId(""); setVehicleId(""); }}>Change</button>
             <input type="hidden" name="customerId" value={customer.id} />
           </div>
         ) : (
@@ -63,7 +63,7 @@ export function NewJobForm({ customers, services, workers, initialCustomer }: { 
       </fieldset>
 
       <fieldset className="card space-y-3 p-5">
-        <h2 className="font-bold text-navy">Vehicle</h2>
+        <h2 className="font-bold text-ink">Vehicle</h2>
         {customer && customer.vehicles.length > 0 && (
           <select name="vehicleId" className="input" value={vehicleId} onChange={(e) => setVehicleId(e.target.value)}>
             {customer.vehicles.map((v) => (
@@ -87,13 +87,13 @@ export function NewJobForm({ customers, services, workers, initialCustomer }: { 
       </fieldset>
 
       <fieldset className="card space-y-4 p-5">
-        <h2 className="font-bold text-navy">Services</h2>
+        <h2 className="font-bold text-ink">Services</h2>
         {cats.map((c) => (
           <div key={c.id}>
             <div className="label">{c.name}</div>
             <div className="grid gap-2 sm:grid-cols-2">
               {services.filter((s) => s.categoryId === c.id).map((s) => (
-                <label key={s.id} className={`flex cursor-pointer items-center justify-between rounded-md px-3 py-2 ring-1 ${picked.includes(s.id) ? "bg-sky/10 ring-sky-600" : "ring-slate-200"}`}>
+                <label key={s.id} className={`flex cursor-pointer items-center justify-between rounded-md px-3 py-2 ring-1 ${picked.includes(s.id) ? "bg-brand/10 ring-brand" : "ring-slate-200"}`}>
                   <span className="flex items-center gap-2 text-sm">
                     <input type="checkbox" name="serviceId" value={s.id} checked={picked.includes(s.id)} onChange={(e) => setPicked(e.target.checked ? [...picked, s.id] : picked.filter((x) => x !== s.id))} />
                     {s.name}
@@ -104,11 +104,11 @@ export function NewJobForm({ customers, services, workers, initialCustomer }: { 
             </div>
           </div>
         ))}
-        <div className="text-right font-display text-lg font-bold text-navy">Total {money(total)}</div>
+        <div className="text-right font-display text-lg font-bold text-ink">Total {money(total)}</div>
       </fieldset>
 
       <fieldset className="card space-y-3 p-5">
-        <h2 className="font-bold text-navy">Schedule</h2>
+        <h2 className="font-bold text-ink">Schedule</h2>
         <p className="text-sm text-slate-500">Leave the date empty to save it as a quote.</p>
         <div className="grid gap-3 sm:grid-cols-3">
           <input type="date" name="date" className="input" />
