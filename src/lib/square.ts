@@ -22,7 +22,6 @@ export function squareConfig() {
     !appId || !secretVal ? null :
     env === "sandbox" && !appId.startsWith("sandbox-sq0idb-") ? "SQUARE_APP_ID should be the Sandbox Application ID (it starts with sandbox-sq0idb-)." :
     env === "production" && !appId.startsWith("sq0idp-") ? "SQUARE_APP_ID should be the Production Application ID from Credentials (it starts with sq0idp-)." :
-    env === "production" && !secretVal.startsWith("sq0csp-") ? "SQUARE_APP_SECRET should be the Production Application secret (it starts with sq0csp-)." :
     null;
   return {
     env,
