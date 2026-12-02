@@ -10,6 +10,7 @@ const ERRORS: Record<string, string> = {
   not_configured: "Square keys aren't set up on the server yet (see the steps below).",
   state: "That sign-in link expired. Please try Connect Square again.",
   connect_failed: "Square didn't accept the connection. Please try again.",
+  bad_keys: "One of the Square keys in Vercel looks wrong (details below).",
 };
 
 function SquareMark() {
@@ -39,6 +40,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
       {q.disconnected && <div className="rounded-md bg-slate-100 px-4 py-3 text-sm text-slate-600">Square was disconnected.</div>}
       {q.error && <div className="rounded-md bg-rose-50 px-4 py-3 text-sm text-rose-700">{ERRORS[q.error] ?? q.error}</div>}
 
+      {cfg.keyProblem && <div className="rounded-md bg-rose-50 px-4 py-3 text-sm text-rose-700"><b>Check your Square keys in Vercel:</b> {cfg.keyProblem} After fixing it, redeploy.</div>}
       <section className="card overflow-hidden">
         <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
           <SquareMark />

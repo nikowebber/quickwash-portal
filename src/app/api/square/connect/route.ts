@@ -9,6 +9,7 @@ export async function GET(req: NextRequest) {
   if (s?.role !== "OWNER") return NextResponse.redirect(new URL("/login", req.url));
   const cfg = squareConfig();
   if (!cfg.configured) return NextResponse.redirect(new URL("/admin/integrations?error=not_configured", req.url));
+  if (cfg.keyProblem) return NextResponse.redirect(new URL("/admin/integrations?error=bad_keys", req.url));
   const state = randomBytes(16).toString("hex");
   const url = new URL(`${cfg.base}/oauth2/authorize`);
   url.searchParams.set("client_id", cfg.appId);
