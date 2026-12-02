@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSession } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { exchangeToken, listLocations, saveTokens, sq } from "@/lib/square";
+import { SquareError, exchangeToken, listLocations, saveTokens, sq } from "@/lib/square";
 
 /** Step 2: Square sends the owner back here with a one-time code we trade for tokens. */
 export async function GET(req: NextRequest) {
@@ -30,6 +30,9 @@ export async function GET(req: NextRequest) {
     return back("connected=1");
   } catch (e) {
     console.error("Square connect failed", e);
-    return back("error=connect_failed");
+    const status = e instanceof SquareError ? e.status : 0;
+    // A 401 on the token exchange means the app secret (or app ID) in Vercel is wrong.
+    if (status === 401) return back("error=bad_secret");
+    return back(`error=connect_failed&detail=${encodeURIComponent(e instanceof Error ? e.message.slice(0, 200) : "")}`);
   }
 }
