@@ -65,7 +65,7 @@ export default async function WorkerHome() {
       <h2 className="mb-2 mt-6 text-xs font-semibold uppercase tracking-widest text-slate-400">Coming up</h2>
       {upcoming.length ? <div className="space-y-2">{upcoming.map((j) => <WJob key={j.id} j={j} showDay />)}</div> : <Empty text="Nothing scheduled yet." />}
 
-      <div className="mt-10 text-center opacity-40"><Logo light /></div>
+      <div className="mt-10 flex justify-center opacity-40"><Logo light className="h-5" /></div>
     </div>
   );
 }

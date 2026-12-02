@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { fmtDate, fmtTime, money } from "@/lib/format";
 import { jobTotals, vehicleLabel } from "@/lib/jobs";
-import { Logo } from "@/components/Logo";
+import { Badge, Logo } from "@/components/Logo";
 import { PrintButton } from "./PrintButton";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +26,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
       <div className="card mx-auto max-w-2xl p-8 print:shadow-none print:ring-0">
         <div className="flex items-start justify-between">
           <div>
-            <Logo className="text-2xl" />
+            <div className="flex items-center gap-3"><Badge className="h-14 w-14" /><Logo className="h-7" /></div>
             <div className="mt-1 text-sm text-slate-500">{st.phone} · {st.email}</div>
           </div>
           <div className="text-right">
