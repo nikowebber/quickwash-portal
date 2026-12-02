@@ -5,8 +5,9 @@ export function jobTotals(job: { lineItems: LineItem[]; payments: Payment[]; dis
   const afterDiscount = Math.max(0, subtotal - job.discount);
   const tax = Math.round((afterDiscount * job.taxRate) / 10000);
   const total = afterDiscount + tax;
-  const paid = job.payments.reduce((s, p) => s + p.amount, 0);
-  const tips = job.payments.reduce((s, p) => s + p.tip, 0);
+  const settled = job.payments.filter(isSettled);
+  const paid = settled.reduce((s, p) => s + p.amount - p.refunded, 0);
+  const tips = settled.reduce((s, p) => s + p.tip, 0);
   return { subtotal, tax, total, paid, tips, due: Math.max(0, total - paid) };
 }
 
@@ -27,3 +28,6 @@ export function depositFor(total: number, s: { depositType: string; depositValue
   if (s.depositType === "fixed") return Math.min(total, s.depositValue);
   return 0;
 }
+
+/** Money actually received (refunds are subtracted via `refunded`). Pending/failed invoices don't count. */
+export const isSettled = (p: { status: string }) => ["paid", "partial_refund", "refunded"].includes(p.status);

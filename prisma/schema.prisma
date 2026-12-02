@@ -49,6 +49,7 @@ model Customer {
   city      String?
   notes     String?
   source    String?
+  squareCustomerId String?
   createdAt DateTime  @default(now())
   vehicles  Vehicle[]
   jobs      Job[]
@@ -146,10 +147,36 @@ model Payment {
   jobId     String
   job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
   amount    Int // cents
-  method    String // card | cash | venmo | zelle | check | square
+  method    String // card | cash | venmo | zelle | check | square | square_card | square_invoice | other
   tip       Int      @default(0)
   note      String?
   paidAt    DateTime @default(now())
+  title     String?
+  status    String   @default("paid") // pending | paid | failed | refunded | partial_refund | canceled
+  dueAt     DateTime?
+  refunded  Int      @default(0) // cents refunded so far
+  cardLabel String? // e.g. "Visa 4242"
+  squarePaymentId String? @unique
+  squareInvoiceId String? @unique
+  squareOrderId   String?
+  invoiceUrl      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+  @@index([jobId])
+}
+
+/// The owner's connected Square account (single row, id 1). Tokens are encrypted.
+model SquareConnection {
+  id           Int      @id @default(1)
+  merchantId   String
+  merchantName String?
+  locationId   String?
+  locationName String?
+  accessToken  String
+  refreshToken String
+  expiresAt    DateTime
+  connectedAt  DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 }
 
 model JobNote {

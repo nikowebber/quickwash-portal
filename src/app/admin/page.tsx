@@ -19,15 +19,15 @@ export default async function Dashboard() {
     db.job.findMany({ where: { scheduledAt: { gte: dayEnd }, status: "SCHEDULED" }, include: jobInclude, orderBy: { scheduledAt: "asc" }, take: 8 }),
     db.job.findMany({ where: { status: "QUOTE" }, include: jobInclude, orderBy: { createdAt: "desc" }, take: 8 }),
     db.job.findMany({ where: { status: "COMPLETED" }, include: jobInclude }),
-    db.payment.aggregate({ where: { paidAt: { gte: weekStart } }, _sum: { amount: true, tip: true } }),
-    db.payment.aggregate({ where: { paidAt: { gte: monthStart } }, _sum: { amount: true, tip: true } }),
+    db.payment.aggregate({ where: { paidAt: { gte: weekStart }, status: { in: ["paid", "partial_refund", "refunded"] } }, _sum: { amount: true, tip: true, refunded: true } }),
+    db.payment.aggregate({ where: { paidAt: { gte: monthStart }, status: { in: ["paid", "partial_refund", "refunded"] } }, _sum: { amount: true, tip: true, refunded: true } }),
     db.job.count({ where: { source: "online", createdAt: { gte: weekStart } } }),
   ]);
   const outstanding = open.reduce((s, j) => s + jobTotals(j).due, 0);
 
   const stats = [
-    { label: "This week", value: money(weekPay._sum.amount ?? 0), sub: `${money(weekPay._sum.tip ?? 0)} tips` },
-    { label: "This month", value: money(monthPay._sum.amount ?? 0), sub: `${money(monthPay._sum.tip ?? 0)} tips` },
+    { label: "This week", value: money((weekPay._sum.amount ?? 0) - (weekPay._sum.refunded ?? 0)), sub: `${money(weekPay._sum.tip ?? 0)} tips` },
+    { label: "This month", value: money((monthPay._sum.amount ?? 0) - (monthPay._sum.refunded ?? 0)), sub: `${money(monthPay._sum.tip ?? 0)} tips` },
     { label: "Unpaid (completed)", value: money(outstanding), sub: "money owed to you", warn: outstanding > 0 },
     { label: "Online bookings", value: String(onlineNew), sub: "this week" },
   ];

@@ -21,6 +21,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const t = jobTotals(job);
   const isQuote = job.status === "QUOTE";
   const deposit = isQuote ? depositFor(t.total, st) : 0;
+  const payLink = job.payments.find((p) => p.status === "pending" && p.invoiceUrl)?.invoiceUrl;
 
   return (
     <div className="min-h-dvh bg-canvas py-8 print:bg-white print:py-0">
@@ -74,6 +75,12 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           {!isQuote && <R l="Balance due" v={money(t.due)} b />}
           {deposit > 0 && <R l="Deposit to book" v={money(deposit)} b />}
         </div>
+        {payLink && t.due > 0 && (
+          <div className="mt-6 text-center print:hidden">
+            <a href={payLink} className="btn-primary px-8 py-3 text-base">Pay {money(t.due)} now</a>
+            <p className="mt-2 text-xs text-slate-400">Secure checkout by Square: card, Apple Pay, Google Pay, Afterpay or Cash App Pay.</p>
+          </div>
+        )}
         {st.invoiceTerms && <p className="mt-8 whitespace-pre-line border-t border-slate-100 pt-4 text-sm text-slate-500">{st.invoiceTerms}</p>}
         <p className="mt-6 text-center text-sm text-slate-500">Thank you for choosing {st.businessName}!{st.tagline && <> <span className="text-gold-600">{st.tagline}</span></>}</p>
         <div className="mt-6 text-center print:hidden"><PrintButton /></div>

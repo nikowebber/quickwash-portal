@@ -40,8 +40,8 @@ export function AdminShell({ name, business, logout, children }: { name: string;
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path, q]);
   const title = path === "/admin" ? "Today" : q === "QUOTE" ? "Quotes" : TITLES.find(([p]) => path.startsWith(p))?.[1] ?? "";
-  const showFab = !path.startsWith("/admin/jobs/new") && !/\/admin\/(settings|team|services|integrations)/.test(path);
   const inDetail = /^\/admin\/(jobs|customers)\/[^/]+$/.test(path) && !path.endsWith("/new");
+  const showFab = !inDetail && !path.startsWith("/admin/jobs/new") && !/\/admin\/(settings|team|services|integrations)/.test(path);
 
   return (
     <div className="min-h-dvh">

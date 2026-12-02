@@ -14,8 +14,9 @@ import { ConfirmButton } from "@/components/ConfirmButton";
 import { Icon } from "@/components/Icon";
 import { PhotoUploader } from "@/components/PhotoUploader";
 import { StatusStepper } from "@/components/StatusStepper";
+import { PaymentsTab } from "./PaymentsTab";
 import {
-  addLineItem, addPayment, deleteJob, removeLineItem, removePayment, setJobStatus,
+  addLineItem, deleteJob, removeLineItem, setJobStatus,
   updateDiscount, updateJobNotes, updateJobSchedule, updateLineItem,
 } from "../../actions";
 
@@ -29,9 +30,10 @@ const NEXT = {
 
 const TABS = ["overview", "payments", "photos", "notes"] as const;
 
-export default async function JobPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
+export default async function JobPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; add?: string; pf?: string; sqerr?: string }> }) {
   const { id } = await params;
-  const tab = ((await searchParams).tab ?? "overview") as (typeof TABS)[number];
+  const sp = await searchParams;
+  const tab = (sp.tab ?? "overview") as (typeof TABS)[number];
   const job = await db.job.findUnique({
     where: { id },
     include: {
@@ -245,41 +247,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
       )}
 
       {tab === "payments" && (
-        <div className="mx-auto max-w-3xl space-y-4">
-          <section className="card">
-            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-              <h2 className="font-semibold">Payments</h2>
-              <div className="text-right text-sm"><span className="text-slate-500">Due </span><span className={`font-semibold ${t.due ? "text-rose-600" : "text-ok"}`}>{money(t.due)}</span><span className="text-slate-400"> of {money(t.total)}</span></div>
-            </div>
-            {job.payments.map((p) => (
-              <div key={p.id} className="flex items-center gap-3 border-b border-slate-100 px-4 py-3 last:border-0">
-                <div className="w-16 text-xs text-slate-500">{fmtDate(p.paidAt, "M/d/yy")}<br />{fmtTime(p.paidAt)}</div>
-                <div className="flex-1 border-l-4 border-ok pl-3">
-                  <div className="font-medium">Payment - Job {job.number}</div>
-                  <div className="text-sm capitalize text-slate-500">{p.method}{p.note ? ` · ${p.note}` : ""}</div>
-                  <div className="text-sm font-semibold text-ok">{money(p.amount)}{p.tip > 0 && <span className="font-normal"> + {money(p.tip)} tip</span>}</div>
-                </div>
-                <span className="chip bg-ok text-white">Paid</span>
-                <form action={removePayment}><input type="hidden" name="id" value={p.id} /><ConfirmButton message="Remove this payment record?" className="rounded p-1 text-slate-300 hover:text-rose-500"><Icon name="trash" className="h-4 w-4" /></ConfirmButton></form>
-              </div>
-            ))}
-            {!job.payments.length && <p className="px-4 py-8 text-center text-sm text-slate-400">No payments yet.</p>}
-          </section>
-          <section className="card p-4">
-            <h2 className="mb-3 font-semibold">Record a payment</h2>
-            <form action={addPayment} className="grid gap-2 sm:grid-cols-2">
-              <input type="hidden" name="jobId" value={job.id} />
-              <label className="label">Amount<input name="amount" inputMode="decimal" defaultValue={t.due ? (t.due / 100).toFixed(2) : ""} className="input mt-1" required /></label>
-              <label className="label">Tip<input name="tip" inputMode="decimal" placeholder="0.00" className="input mt-1" /></label>
-              <label className="label">Method
-                <select name="method" className="input mt-1 normal-case">{["cash", "check", "card", "square", "venmo", "zelle", "other"].map((m) => <option key={m}>{m}</option>)}</select>
-              </label>
-              <label className="label">Note<input name="note" className="input mt-1 normal-case" /></label>
-              <button className="btn-primary sm:col-span-2">Record payment</button>
-            </form>
-            <p className="mt-3 text-xs text-slate-400">Square payments (payable invoices, card entry, cards on file) arrive in the next update.</p>
-          </section>
-        </div>
+        <PaymentsTab job={job} t={t} add={sp.add} filter={sp.pf} err={sp.sqerr} invoiceTemplate={tpl.invoice} ctx={{ businessName: settings.businessName, customerName: c.name }} />
       )}
 
       {tab === "photos" && (
