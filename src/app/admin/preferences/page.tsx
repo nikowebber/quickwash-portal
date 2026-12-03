@@ -4,19 +4,19 @@ import { PREF_SECTIONS } from "./sections";
 
 export default function PreferencesPage() {
   return (
-    <div className="mx-auto max-w-5xl">
-      <h1 className="mb-3 px-1 text-2xl font-bold text-ink">Preferences</h1>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {PREF_SECTIONS.map((s) => (
-          <Link key={s.key} href={`/admin/preferences/${s.key}`} className="card p-4 transition hover:shadow-md">
-            <div className="flex items-center gap-3 text-xl font-bold text-ink"><Icon name={s.icon} className="h-6 w-6 text-brand" /> {s.title}</div>
-            <p className="mt-2 text-sm text-slate-600">{s.desc}</p>
+    <div className="mx-auto max-w-3xl space-y-3">
+      <h1 className="page-title px-1 pt-1">Preferences</h1>
+      <div className="card divide-y divide-slate-100 overflow-hidden">
+        {[...PREF_SECTIONS, { key: "", icon: "card", title: "Integrations", desc: "Connect Square to take card payments." }].map((s) => (
+          <Link key={s.key || "integrations"} href={s.key ? `/admin/preferences/${s.key}` : "/admin/integrations"} className="flex items-center gap-4 px-4 py-3.5 transition hover:bg-slate-50">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand"><Icon name={s.icon} className="h-5 w-5" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-semibold text-ink">{s.title}</span>
+              <span className="block text-[13px] leading-snug text-muted">{s.desc}</span>
+            </span>
+            <Icon name="chevron" className="h-4 w-4 shrink-0 text-slate-300" />
           </Link>
         ))}
-        <Link href="/admin/integrations" className="card p-4 transition hover:shadow-md">
-          <div className="flex items-center gap-3 text-xl font-bold text-ink"><Icon name="card" className="h-6 w-6 text-brand" /> Integrations</div>
-          <p className="mt-2 text-sm text-slate-600">Connect Square to take payments.</p>
-        </Link>
       </div>
     </div>
   );

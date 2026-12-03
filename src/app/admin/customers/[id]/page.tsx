@@ -9,6 +9,7 @@ import { ConfirmButton } from "@/components/ConfirmButton";
 import { DetailHeader } from "@/components/DetailHeader";
 import { EditCard, Field, FlagRow, InfoRow, Toggle } from "@/components/EditCard";
 import { Icon } from "@/components/Icon";
+import { Pipeline } from "@/components/Pipeline";
 import { JobRow } from "@/components/JobCard";
 import { TagBadges } from "@/components/Tags";
 import { METHOD } from "../../jobs/[id]/PaymentsTab";
@@ -46,24 +47,14 @@ export default async function CustomerPage({ params, searchParams }: { params: P
         sections={sections}
         current={tab}
         actions={<>
-          {c.phone && <a href={telHref(c.phone)} className="rounded-full p-2 hover:bg-white/15" aria-label="Call"><Icon name="phone" className="h-6 w-6" /></a>}
-          {c.phone && <a href={smsHref(c.phone)} className="rounded-full p-2 hover:bg-white/15" aria-label="Text"><Icon name="chat" className="h-6 w-6" /></a>}
+          {c.phone && <a href={telHref(c.phone)} className="rounded-full p-2 hover:bg-slate-100" aria-label="Call"><Icon name="phone" className="h-6 w-6" /></a>}
+          {c.phone && <a href={smsHref(c.phone)} className="rounded-full p-2 hover:bg-slate-100" aria-label="Text"><Icon name="chat" className="h-6 w-6" /></a>}
         </>}
       />
 
       {tab === "overview" && (
         <div className="mx-auto max-w-5xl space-y-3">
-          <div className="flex">
-            {STAGES.map((s, i) => (
-              <form key={s.key} action={setCustomerStage} className="contents">
-                <input type="hidden" name="id" value={c.id} /><input type="hidden" name="stage" value={s.key} />
-                <button
-                  className={`relative -ml-1 flex-1 py-1.5 text-[13px] font-medium first:ml-0 first:rounded-l-full last:rounded-r-full sm:text-sm ${s.cls} ${c.stage === s.key ? "z-10 font-bold" : "opacity-50 hover:opacity-80"}`}
-                  style={{ clipPath: i === 0 ? "polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%)" : i < STAGES.length - 1 ? "polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%, 10px 50%)" : "polygon(0 0, 100% 0, 100% 100%, 0 100%, 10px 50%)" }}
-                >{c.stage === s.key && "✓ "}{s.label}</button>
-              </form>
-            ))}
-          </div>
+          <Pipeline steps={STAGES.map((s) => ({ ...s, dark: s.key === "CONTACTED" }))} current={c.stage} id={c.id} field="stage" action={setCustomerStage} />
 
           <div className="grid grid-cols-3 gap-2 sm:gap-3">
             <Stat label="Amount Spent" value={money(spent)} />
@@ -191,7 +182,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
             <Link key={p.id} href={`/admin/jobs/${p.jobId}?tab=payments`} className="flex items-center gap-3 border-b border-slate-100 px-4 py-3 last:border-0 hover:bg-slate-50">
               <div className="w-[68px] shrink-0 text-[13px] leading-tight text-muted">{fmtDate(p.paidAt, "M/d/yy")}<br />{fmtTime(p.paidAt)}</div>
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[17px]">{p.title || `Payment - Job ${p.jobNumber}`}</div>
+                <div className="truncate text-[15px] font-semibold">{p.title || `Payment - Job ${p.jobNumber}`}</div>
                 <div className="truncate text-sm text-muted">{METHOD[p.method] ?? p.method}{p.cardLabel ? ` · ${p.cardLabel}` : ""}</div>
               </div>
               <div className="text-right"><div className="font-bold">{money(p.amount)}</div><div className="text-xs capitalize text-muted">{p.status.replace("_", " ")}</div></div>
@@ -207,8 +198,8 @@ export default async function CustomerPage({ params, searchParams }: { params: P
 function Stat({ label, value, warn }: { label: string; value: string; warn?: boolean }) {
   return (
     <div className="card px-3 py-3 sm:px-4">
-      <div className="text-[13px] font-bold leading-tight text-ink sm:text-[15px]">{label}</div>
-      <div className={`mt-1 text-lg font-bold sm:text-2xl ${warn ? "text-rose-600" : "text-ink"}`}>{value}</div>
+      <div className="text-xs font-medium leading-tight text-muted sm:text-[13px]">{label}</div>
+      <div className={`mt-1 text-lg font-bold tracking-tight sm:text-2xl ${warn ? "text-rose-600" : "text-ink"}`}>{value}</div>
     </div>
   );
 }

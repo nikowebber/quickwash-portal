@@ -4,8 +4,7 @@ import { useState, useTransition } from "react";
 import { Icon } from "./Icon";
 
 /**
- * Urable-style card: read-only until you tap the pencil, then the same card turns into a form
- * and the pencil becomes a green check that saves it.
+ * Card that reads like a summary until you tap Edit, then turns into a form in place.
  */
 export function EditCard({
   title, hint, action, view, form, right, startOpen = false, className = "", bodyClass = "px-4 pb-4",
@@ -26,18 +25,18 @@ export function EditCard({
   const router = useRouter();
 
   const header = (
-    <div className="flex items-center gap-2 px-4 pb-3 pt-4">
-      <h2 className="h-card flex-1">{title}{editing && hint ? <span className="ml-1 text-xs font-normal text-muted">{hint}</span> : null}</h2>
+    <div className="flex items-center gap-2 px-4 pb-2 pt-3.5">
+      <h2 className="h-card flex-1">{title}{editing && hint ? <span className="ml-1.5 text-xs font-normal text-muted">{hint}</span> : null}</h2>
       {!editing && right}
       {editing ? (
         <>
-          <button type="button" onClick={() => { if (!view) { router.back(); return; } setEditing(false); setError(""); }} className="rounded-full p-1.5 text-muted hover:bg-slate-100" aria-label="Cancel"><Icon name="close" className="h-5 w-5" /></button>
-          <button disabled={pending} className="rounded-full bg-ok/10 p-1.5 text-ok hover:bg-ok/20 disabled:opacity-50" aria-label="Save">
-            {pending ? <span className="block h-6 w-6 animate-spin rounded-full border-2 border-ok border-t-transparent" /> : <Icon name="check" className="h-6 w-6" />}
+          <button type="button" onClick={() => { if (!view) { router.back(); return; } setEditing(false); setError(""); }} className="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-muted hover:bg-slate-100 hover:text-ink">Cancel</button>
+          <button disabled={pending} className="hidden items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-60 sm:inline-flex">
+            {pending ? <span className="block h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" /> : <Icon name="check" className="h-4 w-4" />} Save
           </button>
         </>
       ) : (
-        <button type="button" onClick={() => setEditing(true)} className="rounded p-1.5 text-ink hover:bg-slate-100" aria-label={`Edit ${typeof title === "string" ? title : ""}`}><Icon name="editbox" className="h-6 w-6" /></button>
+        <button type="button" onClick={() => setEditing(true)} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-brand hover:bg-brand/5" aria-label={`Edit ${typeof title === "string" ? title : ""}`}><Icon name="edit" className="h-4 w-4" /> Edit</button>
       )}
     </div>
   );
@@ -46,7 +45,7 @@ export function EditCard({
 
   return (
     <form
-      className={`card ring-2 ring-brand/30 ${className}`}
+      className={`card border-brand/40 ring-4 ring-brand/10 ${className}`}
       onSubmit={(e) => {
         e.preventDefault();
         const fd = new FormData(e.currentTarget);
@@ -67,7 +66,7 @@ export function EditCard({
       {header}
       <div className="space-y-4 px-4 pb-4">
         {form}
-        {error && <p className="rounded bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+        {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
         <button disabled={pending} className="btn-primary w-full sm:hidden">{pending ? "Saving…" : "Save"}</button>
       </div>
     </form>
@@ -78,8 +77,8 @@ export function EditCard({
 export function InfoRow({ label, children, border = true }: { label: string; children: React.ReactNode; border?: boolean }) {
   return (
     <div className={`py-2.5 ${border ? "border-b border-slate-100 last:border-0" : ""}`}>
-      <div className="text-[13px] text-muted">{label}</div>
-      <div className="whitespace-pre-line text-[15px] text-ink">{children || <span className="text-muted">None</span>}</div>
+      <div className="text-xs font-medium text-muted">{label}</div>
+      <div className="mt-0.5 whitespace-pre-line text-[15px] text-ink">{children || <span className="text-muted">None</span>}</div>
     </div>
   );
 }
@@ -88,7 +87,7 @@ export function InfoRow({ label, children, border = true }: { label: string; chi
 export function FlagRow({ label, on }: { label: string; on: boolean }) {
   return (
     <div className="flex items-center justify-between border-b border-slate-100 py-2.5 text-[15px] last:border-0">
-      <span>{label}</span><span className={on ? "font-medium text-ok" : "text-muted"}>{on ? "On" : "Off"}</span>
+      <span>{label}</span><span className={`chip ${on ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-muted"}`}>{on ? "On" : "Off"}</span>
     </div>
   );
 }

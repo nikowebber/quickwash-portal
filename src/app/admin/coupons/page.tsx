@@ -15,7 +15,7 @@ export default async function CouponsPage({ searchParams }: { searchParams: Prom
   const now = new Date();
   return (
     <div className="mx-auto max-w-3xl space-y-3">
-      <h1 className="px-1 text-2xl font-bold text-ink">Coupons</h1>
+      <h1 className="page-title px-1">Coupons</h1>
       <p className="px-1 text-sm text-muted">Apply a coupon on a job under Line Items, then Apply adjustment.</p>
       {(isNew || !coupons.length) && (
         <EditCard title="New coupon" action={saveCoupon} startOpen={Boolean(isNew)} view={<p className="text-sm text-muted">No coupons yet. Tap the pencil to add one.</p>} form={<CouponFields />} />

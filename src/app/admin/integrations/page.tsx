@@ -36,7 +36,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <h1 className="hidden text-2xl font-bold text-ink md:block">Integrations</h1>
+      <h1 className="page-title">Integrations</h1>
       {q.connected && <div className="rounded-md bg-ok/10 px-4 py-3 text-sm font-medium text-ok">Square is connected.</div>}
       {q.disconnected && <div className="rounded-md bg-slate-100 px-4 py-3 text-sm text-slate-600">Square was disconnected.</div>}
       {q.error && <div className="rounded-md bg-rose-50 px-4 py-3 text-sm text-rose-700">{ERRORS[q.error] ?? q.error}{q.detail && <span className="mt-1 block text-xs">Square said: {q.detail}</span>}</div>}
@@ -49,7 +49,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
             <h2 className="flex items-center gap-2 text-lg font-semibold">Square {cfg.env === "sandbox" && <span className="chip bg-gold text-ink">Test mode</span>}</h2>
             <p className="text-sm text-slate-500">Send payable invoices, take cards (Apple Pay, Google Pay and Afterpay on invoices), save cards on file and refund, right from each job. No extra fee on top of Square&apos;s.</p>
           </div>
-          {conn ? <span className="chip shrink-0 bg-ok text-white">Connected</span> : cfg.configured ? (
+          {conn ? <span className="chip shrink-0 bg-emerald-50 text-emerald-700">Connected</span> : cfg.configured ? (
             <a href="/api/square/connect" className="btn-primary shrink-0">Connect Square</a>
           ) : <span className="chip shrink-0 bg-slate-200 text-slate-600">Needs setup</span>}
         </div>
