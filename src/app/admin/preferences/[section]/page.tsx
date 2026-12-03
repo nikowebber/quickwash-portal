@@ -218,7 +218,7 @@ async function Job({ s, t }: { s: S; t: T }) {
               <span className={`text-[15px] font-medium ${p.kind === "fee" ? "text-ink" : "text-rose-600"}`}>{p.kind === "fee" ? "+" : "−"}{p.mode === "percent" ? `${p.value / 100}%` : money(p.value)}</span>
               <Icon name="chevron" className="h-4 w-4 text-slate-400 transition group-open:rotate-90" />
             </summary>
-            <div className="space-y-3 bg-[#f4f5f8] px-4 py-3">
+            <div className="space-y-3 bg-slate-50 px-4 py-3">
               <FeeForm p={p} />
               <form action={deleteFeeDiscount}><input type="hidden" name="id" value={p.id} /><ConfirmButton message="Delete this fee/discount?" className="btn-text text-rose-600">Delete</ConfirmButton></form>
             </div>
@@ -226,7 +226,7 @@ async function Job({ s, t }: { s: S; t: T }) {
         ))}
         <details className="border-t border-slate-100">
           <summary className="flex cursor-pointer list-none items-center justify-center gap-2 px-4 py-3 font-medium text-brand hover:bg-slate-50">Add a fee/discount</summary>
-          <div className="bg-[#f4f5f8] px-4 py-3"><FeeForm /></div>
+          <div className="bg-slate-50 px-4 py-3"><FeeForm /></div>
         </details>
       </section>
       <EditCard
@@ -328,7 +328,7 @@ async function Tags() {
             <span className="flex-1 text-right text-xs text-muted">{t._count.customers} customers · {t._count.jobs} jobs</span>
             <Icon name="chevron" className="h-4 w-4 text-slate-400 transition group-open:rotate-90" />
           </summary>
-          <div className="flex flex-wrap items-end gap-2 bg-[#f4f5f8] px-4 py-3">
+          <div className="flex flex-wrap items-end gap-2 bg-slate-50 px-4 py-3">
             <form action={saveTag} className="flex flex-1 flex-wrap items-end gap-2">
               <input type="hidden" name="id" value={t.id} />
               <Field label="Name" className="min-w-0 flex-1"><input name="name" defaultValue={t.name} required /></Field>
@@ -382,14 +382,14 @@ async function Tax() {
     <section className="card">
       <h2 className="h-card px-4 pb-1 pt-4">Tax Rates</h2>
       <p className="px-4 pb-3 text-sm text-muted">The default rate is added to new jobs. You can change it on any job.</p>
-      <div className="grid grid-cols-[1fr_70px_70px] border-y border-slate-200 bg-[#f4f5f8] px-4 py-2 text-sm text-muted"><span>Tax Rate</span><span className="text-right">Rate</span><span className="text-right">Status</span></div>
+      <div className="grid grid-cols-[1fr_70px_70px] border-y border-slate-200 bg-slate-50 px-4 py-2 text-sm text-muted"><span>Tax Rate</span><span className="text-right">Rate</span><span className="text-right">Status</span></div>
       {rates.map((r) => (
         <details key={r.id} className="group border-b border-slate-100">
           <summary className="grid cursor-pointer list-none grid-cols-[1fr_70px_70px] items-center px-4 py-3 text-[15px] hover:bg-slate-50">
-            <span>{r.name}{r.isDefault && <span className="chip ml-2 bg-brand text-white">Default</span>}</span><span className="text-right">{r.rate / 100}%</span>
+            <span>{r.name}{r.isDefault && <span className="chip ml-2 bg-brand/10 text-brand">Default</span>}</span><span className="text-right">{r.rate / 100}%</span>
             <span className={`text-right text-sm ${r.active ? "text-ok" : "text-muted"}`}>{r.active ? "Active" : "Off"}</span>
           </summary>
-          <div className="space-y-2 bg-[#f4f5f8] px-4 py-3">
+          <div className="space-y-2 bg-slate-50 px-4 py-3">
             <TaxForm r={r} />
             <form action={deleteTaxRate}><input type="hidden" name="id" value={r.id} /><ConfirmButton message="Delete this tax rate? Jobs keep the rate they already have." className="btn-text text-rose-600">Delete</ConfirmButton></form>
           </div>
@@ -397,7 +397,7 @@ async function Tax() {
       ))}
       <details>
         <summary className="flex cursor-pointer list-none items-center justify-center px-4 py-3 font-medium text-brand hover:bg-slate-50">Add a tax rate</summary>
-        <div className="bg-[#f4f5f8] px-4 py-3"><TaxForm /></div>
+        <div className="bg-slate-50 px-4 py-3"><TaxForm /></div>
       </details>
     </section>
   );
@@ -429,7 +429,7 @@ function Urls({ s }: { s: S }) {
       action={savePrefs}
       view={<>
         {rows.map(([, l, v]) => <InfoRow key={l} label={l}>{v && <a href={v.startsWith("http") ? v : `https://${v}`} target="_blank" className="break-all text-brand">{v}</a>}</InfoRow>)}
-        <div className="-mx-4 mt-2 bg-[#f4f5f8] px-4 py-1.5 text-sm text-muted">Social</div>
+        <div className="-mx-4 mt-2 bg-slate-50 px-4 py-1.5 text-sm text-muted">Social</div>
         {social.map(([, l, v]) => <InfoRow key={l} label={l}>{v && <a href={v} target="_blank" className="break-all text-brand">{v}</a>}</InfoRow>)}
         <p className="pt-2 text-xs text-muted">The Rate/Review link fills in {"{review}"} in your review request text. <Link href="/admin/preferences/job" className="text-brand">Edit texts</Link></p>
       </>}

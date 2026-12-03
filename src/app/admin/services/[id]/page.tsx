@@ -62,8 +62,8 @@ export default async function ServicePage({ params, searchParams }: { params: Pr
         back={s ? `/admin/services?open=${s.categoryId}` : "/admin/services"}
         actions={s && (
           <details className="relative">
-            <summary className="list-none rounded-full p-2 hover:bg-white/15" aria-label="More"><svg viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg></summary>
-            <div className="absolute right-0 top-11 z-50 w-56 overflow-hidden rounded-md bg-white text-ink shadow-xl ring-1 ring-black/5">
+            <summary className="list-none rounded-full p-2 hover:bg-slate-100" aria-label="More"><svg viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg></summary>
+            <div className="absolute right-0 top-11 z-50 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white text-ink shadow-xl">
               <form action={duplicateService}><input type="hidden" name="id" value={s.id} /><button className="flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3 text-left hover:bg-slate-50"><Icon name="copy" className="h-5 w-5 text-slate-500" /> Duplicate</button></form>
               <form action={deleteService}><input type="hidden" name="id" value={s.id} />
                 <ConfirmButton message="Delete this service? If past jobs use it, it's hidden instead so old invoices stay correct." className="flex w-full items-center gap-3 px-4 py-3 text-left text-rose-600 hover:bg-rose-50"><Icon name="trash" className="h-5 w-5" /> Delete</ConfirmButton></form>

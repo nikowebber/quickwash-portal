@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { startOfMonth, startOfWeek } from "date-fns";
+import { format, startOfMonth, startOfWeek } from "date-fns";
 import { db } from "@/lib/db";
 import { fromLocal, localDay, money } from "@/lib/format";
 import { jobInclude, jobTotals } from "@/lib/jobs";
 import { JobRow } from "@/components/JobCard";
+import { Icon } from "@/components/Icon";
 
 export const dynamic = "force-dynamic";
 
@@ -33,21 +34,21 @@ export default async function Dashboard() {
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="hidden flex-wrap items-center justify-between gap-3 md:flex">
-        <h1 className="hidden text-2xl font-bold text-ink md:block">Today</h1>
-        <div className="flex gap-2">
-          <Link href="/book" className="btn-ghost" target="_blank">Booking page ↗</Link>
-          <Link href="/admin/jobs/new" className="btn-primary">+ New job</Link>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3 pt-1">
+        <div>
+          <h1 className="page-title">Dashboard</h1>
+          <p className="text-sm text-muted">{format(new Date(today + "T12:00:00"), "EEEE, MMMM d")}</p>
         </div>
+        <a href="/book" className="btn-ghost hidden sm:inline-flex" target="_blank"><Icon name="globe" className="h-4 w-4" /> Booking page</a>
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map((s) => (
           <div key={s.label} className="card p-4">
-            <div className="text-sm font-bold text-ink">{s.label}</div>
-            <div className={`text-2xl font-bold ${s.warn ? "text-rose-600" : "text-ink"}`}>{s.value}</div>
-            <div className="text-xs text-slate-500">{s.sub}</div>
+            <div className="text-[13px] font-medium text-muted">{s.label}</div>
+            <div className={`mt-1 text-2xl font-bold tracking-tight ${s.warn ? "text-rose-600" : "text-ink"}`}>{s.value}</div>
+            <div className="mt-0.5 text-xs text-muted">{s.sub}</div>
           </div>
         ))}
       </div>
@@ -55,7 +56,7 @@ export default async function Dashboard() {
       <Section title={`Today's jobs (${todays.length})`} empty="Nothing on the schedule today.">
         {todays.map((j) => <JobRow key={j.id} job={j} href={`/admin/jobs/${j.id}`} />)}
       </Section>
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid items-start gap-5 lg:grid-cols-2">
         <Section title="Coming up" empty="No upcoming jobs." more="/admin/calendar">
           {upcoming.map((j) => <JobRow key={j.id} job={j} href={`/admin/jobs/${j.id}`} />)}
         </Section>
@@ -70,11 +71,11 @@ export default async function Dashboard() {
 function Section({ title, empty, more, children }: { title: string; empty: string; more?: string; children: React.ReactNode[] }) {
   return (
     <section className="card overflow-hidden">
-      <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+      <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3.5">
         <h2 className="h-card">{title}</h2>
-        {more && <Link href={more} className="text-sm text-brand hover:underline">See all</Link>}
+        {more && <Link href={more} className="btn-text">See all</Link>}
       </div>
-      {children.length ? children : <p className="px-4 py-8 text-center text-sm text-slate-400">{empty}</p>}
+      <div className="divide-y divide-slate-100">{children.length ? children : <p className="px-4 py-8 text-center text-sm text-muted">{empty}</p>}</div>
     </section>
   );
 }

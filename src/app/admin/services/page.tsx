@@ -29,20 +29,20 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="mx-auto max-w-4xl space-y-3">
+      <div className="flex items-center gap-2 pt-1">
+        <h1 className="page-title mr-auto">Products & services</h1>
+        <Link href="/admin/services/new" className="btn-ghost"><Icon name="plus" className="h-4 w-4" /> Service</Link>
+      </div>
       <div className="card overflow-hidden">
-        <div className="flex items-center gap-2 px-4 pb-3 pt-4">
-          <h1 className="mr-auto text-2xl font-bold text-ink">Categories</h1>
-          <Link href="/admin/services/new" className="btn-ghost"><Icon name="plus" className="h-4 w-4" /> Service</Link>
-        </div>
         {cats.map((c, ci) => (
-          <details key={c.id} open={open === c.id || cats.length === 1 || undefined} className="group border-t border-slate-200">
+          <details key={c.id} open={open === c.id || cats.length === 1 || undefined} className="group border-t border-slate-200 first:border-t-0">
             <summary className="flex cursor-pointer list-none items-center gap-3 px-3 py-2.5 hover:bg-slate-50">
               <Icon name="chevron" className="h-5 w-5 shrink-0 text-brand transition group-open:rotate-90" />
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-400"><Icon name="image" className="h-4 w-4" /></div>
-              <span className="flex-1 truncate text-[17px]">{c.name} <span className="text-sm text-muted">({c.services.length})</span></span>
+              <span className="flex-1 truncate text-[15px] font-semibold">{c.name} <span className="ml-1 rounded-full bg-slate-100 px-2 text-xs font-medium text-muted">{c.services.length}</span></span>
               <Move id={c.id} kind="category" first={ci === 0} last={ci === cats.length - 1} />
             </summary>
-            <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 bg-[#f4f5f8] px-4 py-2">
+            <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 bg-slate-50 px-4 py-2">
               <form action={saveCategory} className="flex flex-1 gap-2">
                 <input type="hidden" name="id" value={c.id} />
                 <input name="name" defaultValue={c.name} className="input h-9 min-w-0 flex-1 py-1" aria-label="Category name" />
@@ -51,13 +51,13 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
               <Link href={`/admin/services/new?cat=${c.id}`} className="btn-text"><Icon name="plus" className="h-4 w-4" /> Add to category</Link>
               {c.services.length === 0 && <form action={deleteCategory}><input type="hidden" name="id" value={c.id} /><button className="btn-text text-rose-600">Delete</button></form>}
             </div>
-            <div className="hidden border-t border-slate-100 bg-[#f4f5f8] px-4 py-2 text-sm text-muted sm:grid sm:grid-cols-[1fr_110px]"><span>Product/Service</span><span className="text-right">Online booking</span></div>
+            <div className="hidden border-t border-slate-100 bg-slate-50 px-4 py-2 text-sm text-muted sm:grid sm:grid-cols-[1fr_110px]"><span>Product/Service</span><span className="text-right">Online booking</span></div>
             {c.services.map((s, si) => (
               <div key={s.id} className={`flex items-start gap-2 border-t border-slate-100 px-3 py-3 ${s.active ? "" : "opacity-50"}`}>
                 <Move id={s.id} kind="service" first={si === 0} last={si === c.services.length - 1} />
                 {withPhoto.has(s.id) && <img src={`/api/media/service/${s.id}`} alt="" className="h-14 w-14 shrink-0 rounded object-cover" />}
                 <Link href={`/admin/services/${s.id}`} className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 text-[16px] text-ink">{s.name}{!s.active && <span className="chip bg-rose-500 text-white">Hidden</span>}</div>
+                  <div className="flex items-center gap-1.5 text-[15px] font-medium text-ink">{s.name}{!s.active && <span className="chip bg-rose-50 text-rose-700">Hidden</span>}</div>
                   <div className="mt-1 flex flex-wrap gap-1.5">
                     <span className="rounded-full border border-ok/60 bg-ok/10 px-2.5 py-0.5 text-sm text-[#1a9a50]">{s.priceLarge != null ? "Sedan/SUV " : ""}<b>{money(s.priceStandard)}</b></span>
                     {s.priceLarge != null && <span className="rounded-full border border-ok/60 bg-ok/10 px-2.5 py-0.5 text-sm text-[#1a9a50]">Large SUV <b>{money(s.priceLarge)}</b></span>}

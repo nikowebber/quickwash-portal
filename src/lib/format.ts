@@ -43,17 +43,26 @@ export const STATUS_LABEL = {
 } as const;
 
 export const STATUS_STYLE = {
-  QUOTE: "bg-muted text-white",
-  SCHEDULED: "bg-brand text-white",
-  IN_PROGRESS: "bg-warn text-ink",
-  COMPLETED: "bg-ok text-white",
-  CANCELED: "bg-rose-500 text-white",
+  QUOTE: "bg-slate-100 text-slate-700",
+  SCHEDULED: "bg-blue-50 text-blue-700",
+  IN_PROGRESS: "bg-amber-50 text-amber-800",
+  COMPLETED: "bg-emerald-50 text-emerald-700",
+  CANCELED: "bg-rose-50 text-rose-700",
+} as const;
+
+/** Solid status color (dots, calendar bars, the current step). */
+export const STATUS_DOT = {
+  QUOTE: "bg-slate-400",
+  SCHEDULED: "bg-blue-500",
+  IN_PROGRESS: "bg-amber-400",
+  COMPLETED: "bg-emerald-500",
+  CANCELED: "bg-rose-500",
 } as const;
 
 export const STATUS_BORDER = {
-  QUOTE: "border-muted",
-  SCHEDULED: "border-brand",
-  IN_PROGRESS: "border-warn",
-  COMPLETED: "border-ok",
+  QUOTE: "border-slate-400",
+  SCHEDULED: "border-blue-500",
+  IN_PROGRESS: "border-amber-400",
+  COMPLETED: "border-emerald-500",
   CANCELED: "border-rose-500",
 } as const;

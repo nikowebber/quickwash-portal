@@ -79,8 +79,8 @@ export default async function JobPage({ params, searchParams }: { params: Promis
 
   const menu = (
     <details className="relative">
-      <summary className="list-none rounded-full p-2 hover:bg-white/15" aria-label="More"><svg viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg></summary>
-      <div className="absolute right-0 top-11 z-50 w-56 overflow-hidden rounded-md bg-white text-ink shadow-xl ring-1 ring-black/5">
+      <summary className="list-none rounded-full p-2 hover:bg-slate-100" aria-label="More"><svg viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg></summary>
+      <div className="absolute right-0 top-11 z-50 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white text-ink shadow-xl">
         <Link href={`/i/${job.id}`} target="_blank" className="flex items-center gap-3 border-b border-slate-100 px-4 py-3 hover:bg-slate-50"><Icon name="doc" className="h-5 w-5 text-slate-500" /> View {job.status === "QUOTE" ? "quote" : "invoice"}</Link>
         {c.phone && <a href={smsHref(c.phone, fill(tpl.invoice, ctx))} className="flex items-center gap-3 border-b border-slate-100 px-4 py-3 hover:bg-slate-50"><Icon name="send" className="h-5 w-5 text-slate-500" /> Text {job.status === "QUOTE" ? "quote" : "invoice"} link</a>}
         {job.status !== "CANCELED" ? (
@@ -103,7 +103,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
         back={job.status === "QUOTE" ? "/admin/jobs?status=QUOTE" : "/admin/jobs"}
         sections={sections}
         current={tab}
-        actions={<>{c.phone && <a href={smsHref(c.phone)} className="rounded-full p-2 hover:bg-white/15" aria-label="Text customer"><Icon name="chat" className="h-6 w-6" /></a>}{menu}</>}
+        actions={<>{c.phone && <a href={smsHref(c.phone)} className="rounded-full p-2 hover:bg-slate-100" aria-label="Text customer"><Icon name="chat" className="h-6 w-6" /></a>}{menu}</>}
       />
 
       {tab === "overview" && (
@@ -112,7 +112,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
           <p className="text-center text-[15px] text-muted">
             {job.status === "COMPLETED" && job.completedAt ? <>Completed: <b className="text-ink">{fmtDate(job.completedAt, "M/d/yy")}, {fmtTime(job.completedAt)}</b></>
               : job.scheduledAt ? <>Scheduled: <b className="text-ink">{fmtDate(job.scheduledAt, "EEE M/d/yy")}, {fmtTime(job.scheduledAt)}</b></> : "Not scheduled yet"}
-            {job.source === "online" && <span className="chip ml-2 bg-gold text-ink">Booked online</span>}
+            {job.source === "online" && <span className="chip ml-2 bg-gold/30 text-navy">Booked online</span>}
           </p>
 
           <div className="grid items-start gap-3 lg:grid-cols-[3fr_2fr]">
@@ -126,7 +126,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                 <div className="flex items-center gap-2 border-b border-slate-100 px-4 py-2.5">
                   <Icon name="user" className="h-6 w-6 text-slate-500" />
                   <Link href={`/admin/customers/${c.id}`} className="min-w-0 flex-1 pl-2">
-                    <div className="text-[17px] text-ink">{c.name}</div>
+                    <div className="text-[15px] font-semibold text-ink">{c.name}</div>
                     <div className="text-sm text-muted">{c.phone}</div>
                   </Link>
                   {c.phone && <a href={telHref(c.phone)} className="rounded-full p-2 text-brand hover:bg-brand/10" aria-label="Call"><Icon name="phone" /></a>}
@@ -151,7 +151,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                   <>
                     {groups.map(([vid, v]) => (
                       <div key={vid}>
-                        <div className="flex items-center gap-2 border-y border-slate-100 bg-[#f4f5f8] px-4 py-2.5 text-[15px] font-medium">
+                        <div className="flex items-center gap-2 border-y border-slate-100 bg-slate-50 px-4 py-2.5 text-[15px] font-medium">
                           <Icon name="caret" className="h-4 w-4 text-brand" /> {v ? vehicleLabel(v) : "Other items"}
                           {v?.size === "LARGE" && <span className="chip bg-gold text-ink">Large SUV</span>}
                         </div>
@@ -159,7 +159,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                         {job.lineItems.filter((l) => (l.vehicleId ?? "none") === vid).map((li) => (
                           <div key={li.id} className="border-b border-slate-100 px-4 py-2.5">
                             <div className="grid grid-cols-[1fr_36px_80px_80px] items-start gap-2 text-[15px]">
-                              <span className="font-bold uppercase leading-snug">{li.name}</span><span className="text-center">{li.qty}</span><span className="text-right">{money(li.unitPrice)}</span><span className="text-right">{money(li.qty * li.unitPrice)}</span>
+                              <span className="font-semibold leading-snug">{li.name}</span><span className="text-center">{li.qty}</span><span className="text-right">{money(li.unitPrice)}</span><span className="text-right">{money(li.qty * li.unitPrice)}</span>
                             </div>
                             {li.service?.description && (
                               <details className="mt-1 text-sm text-slate-600">
@@ -173,8 +173,8 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                     ))}
                     {!job.lineItems.length && <p className="px-4 py-4 text-sm text-muted">No line items yet.</p>}
                     <details className="border-b border-slate-100">
-                      <summary className="flex cursor-pointer list-none items-center justify-center gap-2 px-4 py-3 text-sm font-medium uppercase tracking-wide text-brand hover:bg-slate-50"><Icon name="plus" className="h-4 w-4" /> Add line item</summary>
-                      <form action={addLineItem} className="grid gap-3 bg-[#f4f5f8] px-4 py-4 sm:grid-cols-2">
+                      <summary className="flex cursor-pointer list-none items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-brand hover:bg-slate-50"><Icon name="plus" className="h-4 w-4" /> Add line item</summary>
+                      <form action={addLineItem} className="grid gap-3 bg-slate-50 px-4 py-4 sm:grid-cols-2">
                         <input type="hidden" name="jobId" value={job.id} />
                         <Field label="Product/Service" className="sm:col-span-2">
                           <select name="serviceId"><option value="">Custom item…</option>{services.map((s) => <option key={s.id} value={s.id}>{s.name} ({money(s.priceStandard)}{s.priceLarge != null ? ` / ${money(s.priceLarge)}` : ""})</option>)}</select>
@@ -205,7 +205,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                         {sp.adjerr && <p className="rounded bg-rose-50 px-2 py-1 text-sm text-rose-700">{sp.adjerr}</p>}
                         <details key={`adj-${job.adjustments.length}-${sp.adjerr ?? ""}`} className="text-right" open={Boolean(sp.adjerr)}>
                           <summary className="btn-text cursor-pointer list-none justify-end"><Icon name="plus" className="h-4 w-4" /> Apply adjustment</summary>
-                          <form action={addAdjustment} className="mt-2 space-y-3 rounded bg-[#f4f5f8] p-3 text-left">
+                          <form action={addAdjustment} className="mt-2 space-y-3 rounded bg-slate-50 p-3 text-left">
                             <input type="hidden" name="jobId" value={job.id} />
                             {presets.length > 0 && (
                               <Field label="Saved fee/discount"><select name="presetId"><option value="">Custom…</option>{presets.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.kind === "fee" ? "+" : "−"}{p.mode === "percent" ? `${p.value / 100}%` : money(p.value)})</option>)}</select></Field>
@@ -265,11 +265,11 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                 action={updateJobSchedule}
                 view={
                   <>
-                    <div className="mb-1 rounded-full bg-[#f4f5f8] px-3 py-1.5 text-center text-sm text-muted">{job.allDay ? "All day" : `Estimated duration (${dur(job.durationMins)})`}</div>
+                    <div className="mb-1 rounded-full bg-slate-50 px-3 py-1.5 text-center text-sm text-muted">{job.allDay ? "All day" : `Estimated duration (${dur(job.durationMins)})`}</div>
                     <div className="flex gap-3 border-b border-slate-100 py-2.5 text-[15px]"><span className="w-12">Start</span><span>{job.scheduledAt ? `${fmtDate(job.scheduledAt, "M/d/yy")}, ${job.allDay ? "All day" : fmtTime(job.scheduledAt)}` : <span className="text-muted">Not scheduled</span>}</span></div>
                     <div className="flex gap-3 border-b border-slate-100 py-2.5 text-[15px]"><span className="w-12">End</span><span>{end && !job.allDay ? `${fmtDate(end, "M/d/yy")}, ${fmtTime(end)}` : <span className="text-muted">—</span>}</span></div>
                     {job.address && <div className="flex gap-3 border-b border-slate-100 py-2.5 text-[15px]"><span className="w-12">Where</span><span>{job.address}</span></div>}
-                    <div className="-mx-4 mt-2 bg-[#f4f5f8] px-4 py-1.5 text-sm text-muted">Assigned</div>
+                    <div className="-mx-4 mt-2 bg-slate-50 px-4 py-1.5 text-sm text-muted">Assigned</div>
                     {job.assignments.length ? job.assignments.map((a) => (
                       <div key={a.userId} className="flex items-center gap-3 border-b border-slate-100 py-2.5 last:border-0">
                         <span className="flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold text-white" style={{ background: a.user.color }}>{a.user.name.slice(0, 1)}</span>{a.user.name}

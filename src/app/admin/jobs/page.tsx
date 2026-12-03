@@ -42,9 +42,8 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
       title={status === "QUOTE" ? "Quotes" : "Jobs"}
       actions={<SearchBox placeholder="Search name, car, job #" defaultValue={q} hidden={status !== "ALL" ? { status } : undefined} />}
       filters={<StatusFilter current={status} tabs={TABS.map((t) => ({ ...t, href: qs(t.key), count: count(t.key) }))} />}
-      head={<><span className="w-[68px]">Date</span><span className="flex-1 pl-3">Job # - Title</span><span className="pr-8">Status</span></>}
     >
-      {jobs.length ? jobs.map((j) => <JobRow key={j.id} job={j} href={`/admin/jobs/${j.id}`} />) : <p className="px-4 py-10 text-center text-sm text-muted">No results found</p>}
+      {jobs.length ? jobs.map((j) => <JobRow key={j.id} job={j} href={`/admin/jobs/${j.id}`} />) : <p className="px-4 py-12 text-center text-sm text-muted">No jobs match. Try another filter or search.</p>}
     </ListPanel>
   );
 }
