@@ -10,7 +10,7 @@ export function StatusFilter({ tabs, current }: { tabs: FilterTab[]; current: st
       {tabs.map((t) => {
         const on = t.key === cur.key;
         return (
-          <Link key={t.key} href={t.href} className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition ${on ? "border-ink bg-ink text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-ink"}`}>
+          <Link key={t.key} href={t.href} className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-[13px] font-medium transition ${on ? "border-ink bg-ink text-white" : "border-[#eaeaea] bg-white text-[#6f6f6f] hover:border-[#d4d4d4] hover:text-ink"}`}>
             {t.label}{t.count != null && <span className={`text-xs ${on ? "text-white/70" : "text-muted"}`}>{t.count}</span>}
           </Link>
         );
