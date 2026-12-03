@@ -1,6 +1,9 @@
 import { format } from "date-fns";
 
-export const money = (cents: number) =>
+/** $1,234.50 (always cents, like Urable). */
+export const money = (cents: number) => (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2 });
+/** $100 for round prices (booking page). */
+export const moneyShort = (cents: number) =>
   (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: cents % 100 ? 2 : 0 });
 
 export const toCents = (v: FormDataEntryValue | null) => Math.round(parseFloat(String(v ?? "0").replace(/[$,]/g, "")) * 100) || 0;
@@ -40,17 +43,17 @@ export const STATUS_LABEL = {
 } as const;
 
 export const STATUS_STYLE = {
-  QUOTE: "bg-slate-400 text-white",
+  QUOTE: "bg-muted text-white",
   SCHEDULED: "bg-brand text-white",
-  IN_PROGRESS: "bg-gold text-navy",
+  IN_PROGRESS: "bg-warn text-ink",
   COMPLETED: "bg-ok text-white",
   CANCELED: "bg-rose-500 text-white",
 } as const;
 
 export const STATUS_BORDER = {
-  QUOTE: "border-slate-400",
+  QUOTE: "border-muted",
   SCHEDULED: "border-brand",
-  IN_PROGRESS: "border-gold",
+  IN_PROGRESS: "border-warn",
   COMPLETED: "border-ok",
   CANCELED: "border-rose-500",
 } as const;

@@ -35,6 +35,8 @@ model User {
   active       Boolean  @default(true)
   payRate      Int      @default(0) // percent of job subtotal paid to worker
   color        String   @default("#6EC1E4")
+  hourlyRate   Int      @default(0) // cents per hour
+  staffNotes   String?
   createdAt    DateTime @default(now())
   jobs         JobAssignment[]
   notes        JobNote[]
@@ -50,6 +52,15 @@ model Customer {
   notes     String?
   source    String?
   squareCustomerId String?
+  stage     String    @default("NEW") // LEAD | NEW | CONTACTED | EXISTING
+  kind      String    @default("person") // person | business
+  company   String?
+  taxExempt Boolean   @default(false)
+  remindersOn Boolean @default(true)
+  reviewsOn Boolean   @default(true)
+  offersOn  Boolean   @default(false)
+  creditBalance Int   @default(0) // cents
+  tags      Tag[]
   createdAt DateTime  @default(now())
   vehicles  Vehicle[]
   jobs      Job[]
@@ -87,6 +98,13 @@ model Service {
   isPackage     Boolean         @default(false)
   bookable      Boolean         @default(true) // shown on public booking page
   active        Boolean         @default(true)
+  taxable       Boolean         @default(false)
+  jobType       String          @default("field") // field | shop
+  commissionRate Int            @default(0) // percent
+  showPhoto     Boolean         @default(false)
+  photo         Bytes?
+  photoMime     String?
+  tags          Tag[]
   sort          Int             @default(0)
   lineItems     LineItem[]
 }
@@ -109,6 +127,9 @@ model Job {
   customerNotes String?
   internalNotes String?
   source      String          @default("admin") // admin | online
+  allDay      Boolean         @default(false)
+  tags        Tag[]
+  adjustments JobAdjustment[]
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
   lineItems   LineItem[]
@@ -219,6 +240,42 @@ model Settings {
   onMyWay       String @default("Hi {first}, this is {business}! We're on our way to you now. See you soon!")
   reminder      String @default("Hi {first}, reminder from {business}: your detail is scheduled for {date} at {time}. Reply here with any questions!")
   invoice       String @default("Hi {first}, thanks for choosing {business}! Your total is {total}. You can view and pay here: {link}")
+  primaryColor  String @default("#3a87de")
+  logo          Bytes?
+  logoMime      String?
+  calDefaultView String @default("week") // week | day | agenda
+  weekStartsOn  Int    @default(1) // 0 = Sunday, 1 = Monday
+  hideRevenue   Boolean @default(false)
+  msgScheduled  String @default("Hi {first}, {business} has scheduled your appointment for {date} at {time}.")
+  msgScheduledOn Boolean @default(true)
+  reminderOn    Boolean @default(true)
+  msgCompleted  String @default("Hi {first}, your vehicle is all done! Thanks for choosing {business}.")
+  msgCompletedOn Boolean @default(true)
+  msgReview     String @default("Hi {first}, thanks again for choosing {business}! Would you mind leaving us a quick review? {review}")
+  msgReviewOn   Boolean @default(false)
+  msgCanceled   String @default("Hi {first}, your appointment with {business} on {date} has been canceled. Reply here to reschedule.")
+  msgReady      String @default("Hi {first}, your vehicle is ready for pickup!")
+  quoteComment  String @default("")
+  paymentComment String @default("")
+  autoReceipt   Boolean @default(true)
+  tipPercents   String @default("15,20,25")
+  tipsOn        Boolean @default(true)
+  customMethods String @default("Venmo\nZelle")
+  pdfMemo       String @default("")
+  pdfHideAddress Boolean @default(false)
+  pdfHideCustomer Boolean @default(false)
+  pdfHidePricing Boolean @default(false)
+  pdfHideQty    Boolean @default(false)
+  pdfHideDescription Boolean @default(true)
+  termsUrl      String @default("")
+  privacyUrl    String @default("")
+  reviewUrl     String @default("")
+  facebookUrl   String @default("")
+  instagramUrl  String @default("")
+  youtubeUrl    String @default("")
+  tiktokUrl     String @default("")
+  yelpUrl       String @default("")
+  googleUrl     String @default("")
   defaultChecklist String @default("Walkaround photos (before)\nPre-rinse & wheels\nFoam & contact wash\nDry & protect\nInterior vacuum & wipe\nGlass inside & out\nWalkaround photos (after)\nCustomer walkthrough")
 }
 
@@ -235,4 +292,58 @@ model JobPhoto {
   createdAt DateTime @default(now())
 
   @@index([jobId])
+}
+
+model Tag {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  color     String     @default("#3a87de")
+  sort      Int        @default(0)
+  customers Customer[]
+  jobs      Job[]
+  services  Service[]
+}
+
+model TaxRate {
+  id        String  @id @default(cuid())
+  name      String
+  rate      Int // basis points
+  active    Boolean @default(true)
+  isDefault Boolean @default(false)
+}
+
+/// Preset fees/discounts (Preferences > Job > Fees/Discounts)
+model FeeDiscount {
+  id      String @id @default(cuid())
+  name    String
+  kind    String @default("discount") // fee | discount
+  mode    String @default("fixed") // fixed | percent
+  value   Int // cents when fixed, basis points when percent
+  sort    Int    @default(0)
+}
+
+model JobAdjustment {
+  id     String @id @default(cuid())
+  jobId  String
+  job    Job    @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  name   String
+  kind   String @default("discount") // fee | discount
+  mode   String @default("fixed")
+  value  Int
+  couponId String?
+
+  @@index([jobId])
+}
+
+model Coupon {
+  id        String    @id @default(cuid())
+  code      String    @unique
+  name      String
+  mode      String    @default("fixed") // fixed | percent
+  value     Int
+  active    Boolean   @default(true)
+  expiresAt DateTime?
+  maxUses   Int?
+  uses      Int       @default(0)
+  createdAt DateTime  @default(now())
 }

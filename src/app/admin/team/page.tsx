@@ -1,54 +1,38 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { saveUser } from "../actions";
-import type { User } from "@prisma/client";
+import { Icon } from "@/components/Icon";
+import { StatusFilter } from "@/components/StatusFilter";
 
 export const dynamic = "force-dynamic";
 
-export default async function TeamPage({ searchParams }: { searchParams: Promise<{ edit?: string }> }) {
-  const { edit } = await searchParams;
-  const users = await db.user.findMany({ orderBy: [{ role: "asc" }, { name: "asc" }], include: { _count: { select: { jobs: true } } } });
-  const editing = users.find((u) => u.id === edit);
+export default async function TeamPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
+  const { show = "enabled" } = await searchParams;
+  const users = await db.user.findMany({ where: { active: show !== "disabled" }, orderBy: [{ name: "asc" }], include: { _count: { select: { jobs: true } } } });
+  const groups = [
+    { label: "Admin", list: users.filter((u) => u.role === "OWNER") },
+    { label: "Crew", list: users.filter((u) => u.role === "WORKER") },
+  ];
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="hidden text-2xl font-bold text-ink md:block">Team</h1>
-        <Link href="/admin/team?edit=new" className="btn-primary">+ Team member</Link>
-      </div>
-      {edit && (
-        <section className="card p-5">
-          <h2 className="mb-3 font-bold text-ink">{editing ? `Edit ${editing.name}` : "New team member"}</h2>
-          <UserForm u={editing} />
-        </section>
-      )}
-      <div className="card overflow-hidden">
-        {users.map((u) => (
-          <Link key={u.id} href={`/admin/team?edit=${u.id}`} className={`flex items-center gap-3 border-b border-slate-100 px-4 py-3 last:border-0 hover:bg-slate-50 ${u.active ? "" : "opacity-50"}`}>
-            <span className="h-3 w-3 rounded-full" style={{ background: u.color }} />
-            <span className="flex-1"><span className="font-semibold text-ink">{u.name}</span> <span className="text-sm text-slate-500">{u.email}</span></span>
-            <span className="text-sm text-slate-500">{u._count.jobs} jobs</span>
-            {u.payRate > 0 && <span className="chip bg-emerald-50 text-emerald-700">{u.payRate}% pay</span>}
-            <span className={`chip ${u.role === "OWNER" ? "bg-gold/30 text-ink" : "bg-brand/15 text-ink"}`}>{u.role === "OWNER" ? "Admin" : "Worker"}</span>
-          </Link>
-        ))}
-      </div>
+    <div className="card mx-auto max-w-4xl overflow-hidden">
+      <div className="flex items-center gap-2 px-4 pb-2 pt-4"><h1 className="mr-auto text-2xl font-bold text-ink">Employees</h1></div>
+      <StatusFilter current={show} tabs={[{ key: "enabled", label: "Enabled", href: "/admin/team" }, { key: "disabled", label: "Disabled", href: "/admin/team?show=disabled" }]} />
+      {groups.map((g) => (
+        <div key={g.label}>
+          <div className="flex justify-between border-y border-slate-200 bg-[#f4f5f8] px-4 py-2 text-sm text-muted"><span>{g.label}</span><span>{g.list.length}</span></div>
+          {g.list.map((u) => (
+            <Link key={u.id} href={`/admin/team/${u.id}`} className="flex items-center gap-3 border-b border-slate-100 px-4 py-3 last:border-0 hover:bg-slate-50">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-bold text-white" style={{ background: u.color }}>{u.name.slice(0, 1).toUpperCase()}</span>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[17px]">{u.name}</div>
+                <div className="truncate text-sm text-muted">{[u.phone, u.email].filter(Boolean).join(" | ")}</div>
+              </div>
+              <span className="hidden text-sm text-muted sm:block">{u._count.jobs} jobs</span>
+              <Icon name="chevron" className="h-5 w-5 text-slate-400" />
+            </Link>
+          ))}
+          {!g.list.length && <p className="px-4 py-3 text-sm text-muted">None</p>}
+        </div>
+      ))}
     </div>
-  );
-}
-
-function UserForm({ u }: { u?: User }) {
-  return (
-    <form action={saveUser} className="grid gap-3 sm:grid-cols-3">
-      {u && <input type="hidden" name="id" value={u.id} />}
-      <div><label className="label">Name</label><input name="name" defaultValue={u?.name} required className="input" /></div>
-      <div><label className="label">Email (login)</label><input name="email" type="email" defaultValue={u?.email} required className="input" /></div>
-      <div><label className="label">Phone</label><input name="phone" defaultValue={u?.phone ?? ""} className="input" /></div>
-      <div><label className="label">{u ? "New password (optional)" : "Password"}</label><input name="password" type="password" required={!u} minLength={6} className="input" autoComplete="new-password" /></div>
-      <div><label className="label">Role</label><select name="role" defaultValue={u?.role ?? "WORKER"} className="input"><option value="WORKER">Worker</option><option value="OWNER">Admin</option></select></div>
-      <div><label className="label">Pay (% of job)</label><input name="payRate" type="number" min={0} max={100} defaultValue={u?.payRate ?? 0} className="input" /></div>
-      <div><label className="label">Calendar color</label><input name="color" type="color" defaultValue={u?.color ?? "#6EC1E4"} className="input h-10 p-1" /></div>
-      <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" name="active" defaultChecked={u?.active ?? true} /> Active (can log in)</label>
-      <div className="flex gap-2 sm:col-span-3"><button className="btn-primary">Save</button><Link href="/admin/team" className="btn-ghost">Cancel</Link></div>
-    </form>
   );
 }

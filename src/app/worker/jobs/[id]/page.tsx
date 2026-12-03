@@ -22,6 +22,7 @@ export default async function WorkerJob({ params }: { params: Promise<{ id: stri
       customer: true,
       lineItems: { include: { vehicle: true, service: true }, orderBy: { sort: "asc" } },
       payments: true,
+      adjustments: true,
       assignments: { include: { user: true } },
       checklist: { orderBy: { sort: "asc" } },
       notes: { include: { author: true }, orderBy: { createdAt: "desc" } },

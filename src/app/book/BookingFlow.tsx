@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { addDays, format } from "date-fns";
-import { money } from "@/lib/format";
+import { moneyShort as money } from "@/lib/format";
 import { minsLabel } from "@/lib/time";
 import { getSlots, submitBooking } from "./actions";
 

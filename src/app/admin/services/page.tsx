@@ -2,8 +2,8 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { money } from "@/lib/format";
 import { Icon } from "@/components/Icon";
-import { deleteCategory, deleteService, duplicateService, moveItem, saveCategory, saveService } from "../actions";
-import type { Service } from "@prisma/client";
+import { TagBadges } from "@/components/Tags";
+import { deleteCategory, moveItem, saveCategory, toggleServiceFlag } from "../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -19,112 +19,73 @@ function Move({ id, kind, first, last }: { id: string; kind: "category" | "servi
   );
 }
 
-export default async function ServicesPage({ searchParams }: { searchParams: Promise<{ edit?: string; cat?: string }> }) {
-  const { edit, cat } = await searchParams;
-  const cats = await db.serviceCategory.findMany({ include: { services: { orderBy: [{ sort: "asc" }, { name: "asc" }] } }, orderBy: [{ sort: "asc" }, { name: "asc" }] });
-  const editing = edit && edit !== "new" ? cats.flatMap((c) => c.services).find((s) => s.id === edit) : undefined;
+export default async function ServicesPage({ searchParams }: { searchParams: Promise<{ open?: string; newcat?: string }> }) {
+  const { open, newcat } = await searchParams;
+  const cats = await db.serviceCategory.findMany({
+    include: { services: { orderBy: [{ sort: "asc" }, { name: "asc" }], include: { tags: true } } },
+    orderBy: [{ sort: "asc" }, { name: "asc" }],
+  });
+  const withPhoto = new Set((await db.service.findMany({ where: { photo: { not: null } }, select: { id: true } })).map((s) => s.id));
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="hidden text-2xl font-bold text-ink md:block">Products / Services</h1>
-          <p className="text-sm text-slate-500">Packages, add-ons and fees. Changes show up right away in new jobs and on your booking page.</p>
+    <div className="mx-auto max-w-4xl space-y-3">
+      <div className="card overflow-hidden">
+        <div className="flex items-center gap-2 px-4 pb-3 pt-4">
+          <h1 className="mr-auto text-2xl font-bold text-ink">Categories</h1>
+          <Link href="/admin/services/new" className="btn-ghost"><Icon name="plus" className="h-4 w-4" /> Service</Link>
         </div>
-        <Link href="/admin/services?edit=new" className="btn-primary shrink-0"><Icon name="plus" className="h-4 w-4" /> Service</Link>
+        {cats.map((c, ci) => (
+          <details key={c.id} open={open === c.id || cats.length === 1 || undefined} className="group border-t border-slate-200">
+            <summary className="flex cursor-pointer list-none items-center gap-3 px-3 py-2.5 hover:bg-slate-50">
+              <Icon name="chevron" className="h-5 w-5 shrink-0 text-brand transition group-open:rotate-90" />
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-400"><Icon name="image" className="h-4 w-4" /></div>
+              <span className="flex-1 truncate text-[17px]">{c.name} <span className="text-sm text-muted">({c.services.length})</span></span>
+              <Move id={c.id} kind="category" first={ci === 0} last={ci === cats.length - 1} />
+            </summary>
+            <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 bg-[#f4f5f8] px-4 py-2">
+              <form action={saveCategory} className="flex flex-1 gap-2">
+                <input type="hidden" name="id" value={c.id} />
+                <input name="name" defaultValue={c.name} className="input h-9 min-w-0 flex-1 py-1" aria-label="Category name" />
+                <button className="btn-ghost h-9">Rename</button>
+              </form>
+              <Link href={`/admin/services/new?cat=${c.id}`} className="btn-text"><Icon name="plus" className="h-4 w-4" /> Add to category</Link>
+              {c.services.length === 0 && <form action={deleteCategory}><input type="hidden" name="id" value={c.id} /><button className="btn-text text-rose-600">Delete</button></form>}
+            </div>
+            <div className="hidden border-t border-slate-100 bg-[#f4f5f8] px-4 py-2 text-sm text-muted sm:grid sm:grid-cols-[1fr_110px]"><span>Product/Service</span><span className="text-right">Online booking</span></div>
+            {c.services.map((s, si) => (
+              <div key={s.id} className={`flex items-start gap-2 border-t border-slate-100 px-3 py-3 ${s.active ? "" : "opacity-50"}`}>
+                <Move id={s.id} kind="service" first={si === 0} last={si === c.services.length - 1} />
+                {withPhoto.has(s.id) && <img src={`/api/media/service/${s.id}`} alt="" className="h-14 w-14 shrink-0 rounded object-cover" />}
+                <Link href={`/admin/services/${s.id}`} className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 text-[16px] text-ink">{s.name}{!s.active && <span className="chip bg-rose-500 text-white">Hidden</span>}</div>
+                  <div className="mt-1 flex flex-wrap gap-1.5">
+                    <span className="rounded-full border border-ok/60 bg-ok/10 px-2.5 py-0.5 text-sm text-[#1a9a50]">{s.priceLarge != null ? "Sedan/SUV " : ""}<b>{money(s.priceStandard)}</b></span>
+                    {s.priceLarge != null && <span className="rounded-full border border-ok/60 bg-ok/10 px-2.5 py-0.5 text-sm text-[#1a9a50]">Large SUV <b>{money(s.priceLarge)}</b></span>}
+                    {s.durationMins > 0 && <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-sm text-muted">{s.durationMins} min</span>}
+                  </div>
+                  {s.description && <p className="mt-1 line-clamp-2 text-sm text-muted">{s.description}</p>}
+                  {s.tags.length > 0 && <div className="mt-1"><TagBadges tags={s.tags} small /></div>}
+                </Link>
+                <form action={toggleServiceFlag} className="flex shrink-0 flex-col items-end gap-1 pt-1">
+                  <input type="hidden" name="id" value={s.id} /><input type="hidden" name="flag" value="bookable" />
+                  <button className="switch" role="switch" aria-checked={s.bookable} aria-label={`Online booking for ${s.name}`}>
+                    <span className="sr-only">{s.bookable ? "On" : "Off"}</span>
+                  </button>
+                  <span className="text-[11px] text-muted sm:hidden">Online</span>
+                </form>
+                <Link href={`/admin/services/${s.id}`} aria-label={`Open ${s.name}`} className="self-center"><Icon name="chevron" className="h-5 w-5 text-slate-400" /></Link>
+              </div>
+            ))}
+          </details>
+        ))}
       </div>
 
-      {edit && (
-        <section className="card p-5 ring-2 ring-brand/40">
-          <h2 className="mb-3 font-bold text-ink">{editing ? `Edit ${editing.name}` : "New service"}</h2>
-          <ServiceForm s={editing} cats={cats} defaultCat={cat} />
-        </section>
-      )}
-
-      {cats.map((c, ci) => (
-        <section key={c.id} className="card overflow-hidden">
-          <div className="flex items-center gap-2 bg-slate-50 px-3 py-2">
-            <Move id={c.id} kind="category" first={ci === 0} last={ci === cats.length - 1} />
-            <details className="group flex-1">
-              <summary className="flex cursor-pointer list-none items-center gap-2">
-                <span className="font-bold text-ink">{c.name}</span>
-                <span className="text-xs text-slate-400">{c.services.length}</span>
-                <Icon name="edit" className="h-3.5 w-3.5 text-slate-400 group-open:hidden" />
-              </summary>
-              <div className="mt-2 flex flex-wrap items-center gap-2 pb-1">
-                <form action={saveCategory} className="flex gap-2">
-                  <input type="hidden" name="id" value={c.id} />
-                  <input name="name" defaultValue={c.name} className="input h-9 w-48" aria-label="Category name" />
-                  <button className="btn-primary h-9">Rename</button>
-                </form>
-                {c.services.length === 0 ? (
-                  <form action={deleteCategory}><input type="hidden" name="id" value={c.id} /><button className="btn-ghost h-9 text-rose-600"><Icon name="trash" className="h-4 w-4" /> Delete</button></form>
-                ) : <span className="text-xs text-slate-400">Move or delete its services to delete this category.</span>}
-              </div>
-            </details>
-            <Link href={`/admin/services?edit=new&cat=${c.id}`} className="flex shrink-0 items-center gap-1 text-sm font-semibold uppercase text-brand"><Icon name="plus" className="h-4 w-4" /> Add</Link>
-          </div>
-          {c.services.map((s, si) => (
-            <div key={s.id} className={`flex items-center gap-2 border-t border-slate-100 px-3 py-2.5 ${s.active ? "" : "opacity-50"} ${editing?.id === s.id ? "bg-brand/5" : ""}`}>
-              <Move id={s.id} kind="service" first={si === 0} last={si === c.services.length - 1} />
-              <Link href={`/admin/services?edit=${s.id}`} className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="font-semibold text-ink">{s.name}</span>
-                  {s.isPackage && <span className="chip bg-brand/15 text-brand">Package</span>}
-                  {!s.active && <span className="chip bg-rose-50 text-rose-600">Hidden</span>}
-                  {s.active && !s.bookable && <span className="chip bg-slate-100 text-slate-500">Staff only</span>}
-                </div>
-                {s.description && <p className="mt-0.5 line-clamp-1 text-sm text-slate-500">{s.description}</p>}
-              </Link>
-              <div className="shrink-0 text-right text-sm">
-                <div className="font-semibold text-ink">{money(s.priceStandard)}</div>
-                {s.priceLarge != null && <div className="text-xs text-slate-500">Large {money(s.priceLarge)}</div>}
-                {s.durationMins > 0 && <div className="text-xs text-slate-400">{s.durationMins} min</div>}
-              </div>
-              <Icon name="chevron" className="h-4 w-4 shrink-0 text-slate-300" />
-            </div>
-          ))}
-          {c.services.length === 0 && <p className="border-t border-slate-100 px-4 py-3 text-sm text-slate-400">No services yet.</p>}
-        </section>
-      ))}
-
-      <section className="card p-4">
+      <section className="card p-4" id="newcat">
         <form action={saveCategory} className="flex flex-wrap items-end gap-2">
-          <div className="flex-1"><label className="label">New category</label><input name="name" required placeholder="e.g. Ceramic coatings" className="input" /></div>
-          <button className="btn-primary"><Icon name="plus" className="h-4 w-4" /> Add category</button>
+          <label className="field flex-1"><span>New category</span><input name="name" required placeholder="e.g. Ceramic coatings" autoFocus={Boolean(newcat)} /></label>
+          <button className="btn-primary h-[46px]"><Icon name="plus" className="h-4 w-4" /> Add category</button>
         </form>
       </section>
-    </div>
-  );
-}
-
-function ServiceForm({ s, cats, defaultCat }: { s?: Service; cats: { id: string; name: string }[]; defaultCat?: string }) {
-  return (
-    <div className="space-y-3">
-      <form action={saveService} className="grid gap-3 sm:grid-cols-4">
-        {s && <input type="hidden" name="id" value={s.id} />}
-        <div className="sm:col-span-2"><label className="label">Name</label><input name="name" defaultValue={s?.name} required className="input" /></div>
-        <div className="sm:col-span-2"><label className="label">Category</label>
-          <select name="categoryId" defaultValue={s?.categoryId ?? defaultCat} className="input">{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-        </div>
-        <div><label className="label">Price (Sedan/SUV)</label><input name="priceStandard" inputMode="decimal" defaultValue={s ? (s.priceStandard / 100).toFixed(2) : ""} required className="input" /></div>
-        <div><label className="label">Price (Large SUV)</label><input name="priceLarge" inputMode="decimal" defaultValue={s?.priceLarge != null ? (s.priceLarge / 100).toFixed(2) : ""} placeholder="Same" className="input" /></div>
-        <div><label className="label">Calendar time (min)</label><input name="durationMins" type="number" step={15} defaultValue={s?.durationMins ?? 0} className="input" /></div>
-        <div className="flex flex-col justify-end gap-1 text-sm">
-          <label className="flex items-center gap-2"><input type="checkbox" name="isPackage" defaultChecked={s?.isPackage} /> Main package</label>
-          <label className="flex items-center gap-2"><input type="checkbox" name="bookable" defaultChecked={s?.bookable ?? true} /> Bookable online</label>
-          <label className="flex items-center gap-2"><input type="checkbox" name="active" defaultChecked={s?.active ?? true} /> Active</label>
-        </div>
-        <div className="sm:col-span-4"><label className="label">Description</label><textarea name="description" defaultValue={s?.description ?? ""} rows={3} className="input" /></div>
-        <div className="flex gap-2 sm:col-span-4"><button className="btn-primary">Save</button><Link href="/admin/services" className="btn-ghost">Cancel</Link></div>
-      </form>
-      {s && (
-        <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
-          <form action={duplicateService}><input type="hidden" name="id" value={s.id} /><button className="btn-ghost">Duplicate</button></form>
-          <form action={deleteService}><input type="hidden" name="id" value={s.id} /><button className="btn-ghost text-rose-600"><Icon name="trash" className="h-4 w-4" /> Delete</button></form>
-          <p className="self-center text-xs text-slate-400">Services used on past jobs are hidden instead of deleted, so old invoices stay correct.</p>
-        </div>
-      )}
     </div>
   );
 }

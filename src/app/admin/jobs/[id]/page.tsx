@@ -1,297 +1,423 @@
-import { SaveButton } from "@/components/SaveButton";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { format } from "date-fns";
 import { db } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
-import { fmtDate, fmtTime, localDay, money, toLocal } from "@/lib/format";
-import { jobTotals, vehicleLabel } from "@/lib/jobs";
+import { fmtDate, fmtTime, money, toLocal } from "@/lib/format";
+import { adjustmentAmount, jobTotals, vehicleLabel } from "@/lib/jobs";
 import { mapsHref, smsHref, telHref } from "@/lib/links";
 import { fill, templates } from "@/lib/messages";
 import { deletePhoto } from "@/lib/photos";
 import { ConfirmButton } from "@/components/ConfirmButton";
+import { DetailHeader } from "@/components/DetailHeader";
+import { EditCard, Field, InfoRow, Toggle } from "@/components/EditCard";
 import { Icon } from "@/components/Icon";
 import { PhotoUploader } from "@/components/PhotoUploader";
 import { StatusStepper } from "@/components/StatusStepper";
+import { TagBadges } from "@/components/Tags";
+import { jobTitle } from "@/components/JobCard";
 import { PaymentsTab } from "./PaymentsTab";
 import {
-  addLineItem, deleteJob, removeLineItem, setJobStatus,
-  updateDiscount, updateJobNotes, updateJobSchedule, updateLineItem,
+  addAdjustment, addLineItem, deleteJob, removeAdjustment, saveLineItems, setJobStatus,
+  setJobTags, updateJobNotes, updateJobSchedule,
 } from "../../actions";
 
 export const dynamic = "force-dynamic";
 
-const NEXT = {
-  QUOTE: { to: "SCHEDULED", label: "Schedule" },
-  SCHEDULED: { to: "IN_PROGRESS", label: "Start job" },
-  IN_PROGRESS: { to: "COMPLETED", label: "Complete" },
-} as const;
-
-const TABS = ["overview", "payments", "photos", "notes"] as const;
-
-export default async function JobPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; add?: string; pf?: string; sqerr?: string }> }) {
+export default async function JobPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; add?: string; pf?: string; sqerr?: string; adjerr?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
-  const tab = (sp.tab ?? "overview") as (typeof TABS)[number];
+  const tab = sp.tab ?? "overview";
   const job = await db.job.findUnique({
     where: { id },
     include: {
       customer: { include: { vehicles: true } },
-      lineItems: { include: { vehicle: true }, orderBy: { sort: "asc" } },
+      lineItems: { include: { vehicle: true, service: { select: { description: true } } }, orderBy: { sort: "asc" } },
       payments: { orderBy: { paidAt: "asc" } },
       assignments: { include: { user: true } },
       checklist: { orderBy: { sort: "asc" } },
       notes: { include: { author: true }, orderBy: { createdAt: "desc" } },
       photos: { select: { id: true, kind: true, uploadedBy: true, createdAt: true }, orderBy: { createdAt: "asc" } },
+      adjustments: true,
+      tags: true,
     },
   });
   if (!job) notFound();
-  const [services, workers, settings, h] = await Promise.all([
+  const [services, workers, settings, allTags, presets, taxRates, h] = await Promise.all([
     db.service.findMany({ where: { active: true }, orderBy: [{ category: { sort: "asc" } }, { sort: "asc" }] }),
     db.user.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
     getSettings(),
+    db.tag.findMany({ orderBy: [{ sort: "asc" }, { name: "asc" }] }),
+    db.feeDiscount.findMany({ orderBy: [{ sort: "asc" }, { name: "asc" }] }),
+    db.taxRate.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
     headers(),
   ]);
   const t = jobTotals(job);
   const c = job.customer;
-  const vehicles = [...new Map(job.lineItems.filter((l) => l.vehicle).map((l) => [l.vehicle!.id, l.vehicle!])).values()];
-  const title = vehicles.map((v) => vehicleLabel({ ...v, color: null })).join(", ") || c.name;
-  const next = job.status in NEXT ? NEXT[job.status as keyof typeof NEXT] : null;
   const local = job.scheduledAt ? toLocal(job.scheduledAt) : null;
+  const end = job.scheduledAt ? new Date(job.scheduledAt.getTime() + job.durationMins * 60000) : null;
   const doneCount = job.checklist.filter((i) => i.done).length;
   const origin = `https://${h.get("host")}`;
-  const ctx = { businessName: settings.businessName, customerName: c.name, scheduledAt: job.scheduledAt, total: money(t.due || t.total), link: `${origin}/i/${job.id}` };
+  const ctx = { businessName: settings.businessName, customerName: c.name, scheduledAt: job.scheduledAt, total: money(t.due || t.total), link: `${origin}/i/${job.id}`, review: settings.reviewUrl };
   const tpl = templates(settings);
-  const tabHref = (k: string) => (k === "overview" ? `/admin/jobs/${job.id}` : `/admin/jobs/${job.id}?tab=${k}`);
-  const counts: Record<string, number> = { payments: job.payments.length, photos: job.photos.length, notes: job.notes.length };
+  const base = `/admin/jobs/${job.id}`;
+  const sections = [
+    { key: "overview", label: "Overview", href: base },
+    { key: "payments", label: "Payments", href: `${base}?tab=payments`, count: job.payments.length },
+    { key: "photos", label: "Photos", href: `${base}?tab=photos`, count: job.photos.length },
+    { key: "notes", label: "Notes", href: `${base}?tab=notes`, count: job.notes.length + (job.customerNotes || job.internalNotes ? 1 : 0) },
+  ];
+  const groups = [...new Map(job.lineItems.map((l) => [l.vehicleId ?? "none", l.vehicle])).entries()];
+  const texts = [
+    settings.msgScheduledOn && job.scheduledAt && { label: "Appointment scheduled", body: tpl.msgScheduled },
+    settings.reminderOn && job.scheduledAt && { label: "Appointment reminder", body: tpl.reminder },
+    settings.msgCompletedOn && job.status === "COMPLETED" && { label: "Job completed", body: tpl.msgCompleted },
+    settings.msgReviewOn && job.status === "COMPLETED" && c.reviewsOn && { label: "Rate/review request", body: tpl.msgReview },
+    job.status === "CANCELED" && { label: "Canceled", body: tpl.msgCanceled },
+  ].filter(Boolean) as { label: string; body: string }[];
+
+  const menu = (
+    <details className="relative">
+      <summary className="list-none rounded-full p-2 hover:bg-white/15" aria-label="More"><svg viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg></summary>
+      <div className="absolute right-0 top-11 z-50 w-56 overflow-hidden rounded-md bg-white text-ink shadow-xl ring-1 ring-black/5">
+        <Link href={`/i/${job.id}`} target="_blank" className="flex items-center gap-3 border-b border-slate-100 px-4 py-3 hover:bg-slate-50"><Icon name="doc" className="h-5 w-5 text-slate-500" /> View {job.status === "QUOTE" ? "quote" : "invoice"}</Link>
+        {c.phone && <a href={smsHref(c.phone, fill(tpl.invoice, ctx))} className="flex items-center gap-3 border-b border-slate-100 px-4 py-3 hover:bg-slate-50"><Icon name="send" className="h-5 w-5 text-slate-500" /> Text {job.status === "QUOTE" ? "quote" : "invoice"} link</a>}
+        {job.status !== "CANCELED" ? (
+          <form action={setJobStatus}><input type="hidden" name="id" value={job.id} /><input type="hidden" name="status" value="CANCELED" />
+            <ConfirmButton message="Cancel this job?" className="flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3 text-left hover:bg-slate-50"><Icon name="close" className="h-5 w-5 text-slate-500" /> Cancel job</ConfirmButton></form>
+        ) : (
+          <form action={setJobStatus}><input type="hidden" name="id" value={job.id} /><input type="hidden" name="status" value={job.scheduledAt ? "SCHEDULED" : "QUOTE"} />
+            <button className="flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3 text-left hover:bg-slate-50"><Icon name="back" className="h-5 w-5 text-slate-500" /> Restore job</button></form>
+        )}
+        <form action={deleteJob}><input type="hidden" name="id" value={job.id} />
+          <ConfirmButton message="Delete this job permanently? This can't be undone." className="flex w-full items-center gap-3 px-4 py-3 text-left text-rose-600 hover:bg-rose-50"><Icon name="trash" className="h-5 w-5" /> Delete job</ConfirmButton></form>
+      </div>
+    </details>
+  );
 
   return (
-    <div className="space-y-4">
-      {/* Blue job header with tabs, like Urable */}
-      <div className="-mx-3 -mt-4 bg-brand text-white sm:-mx-4 md:-mt-6 md:rounded-b-lg">
-        <div className="flex flex-wrap items-center gap-3 px-4 pb-2 pt-3">
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-xl font-semibold">{job.number} - {title}</h1>
-            {job.address && <a href={mapsHref(job.address)} target="_blank" className="flex items-center gap-1 truncate text-sm text-white/80 hover:text-white"><Icon name="pin" className="h-4 w-4 shrink-0" />{job.address}</a>}
-          </div>
-          <Link href={`/i/${job.id}`} target="_blank" className="rounded-md bg-white/15 px-3 py-1.5 text-sm font-medium hover:bg-white/25">{job.status === "QUOTE" ? "Quote" : "Invoice"}</Link>
-          {next && (
-            <form action={setJobStatus}>
-              <input type="hidden" name="id" value={job.id} /><input type="hidden" name="status" value={next.to} />
-              <button className="rounded-md bg-white px-3 py-1.5 text-sm font-semibold text-brand shadow hover:bg-white/90">{next.label}</button>
-            </form>
-          )}
-        </div>
-        <nav className="flex overflow-x-auto px-2">
-          {TABS.map((k) => (
-            <Link key={k} href={tabHref(k)} className={`whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium uppercase tracking-wide ${tab === k ? "border-white bg-white/10" : "border-transparent text-white/70 hover:text-white"}`}>
-              {k}{counts[k] ? <span className="ml-1.5 rounded bg-white/20 px-1.5 text-xs">{counts[k]}</span> : null}
-            </Link>
-          ))}
-        </nav>
-      </div>
+    <div>
+      <DetailHeader
+        title={jobTitle(job)}
+        back={job.status === "QUOTE" ? "/admin/jobs?status=QUOTE" : "/admin/jobs"}
+        sections={sections}
+        current={tab}
+        actions={<>{c.phone && <a href={smsHref(c.phone)} className="rounded-full p-2 hover:bg-white/15" aria-label="Text customer"><Icon name="chat" className="h-6 w-6" /></a>}{menu}</>}
+      />
 
       {tab === "overview" && (
-        <>
-          <StatusStepper status={job.status} />
-          <p className="text-center text-sm text-slate-500">
-            {job.status === "COMPLETED" && job.completedAt ? `Completed: ${fmtDate(job.completedAt, "M/d/yy")}, ${fmtTime(job.completedAt)}` : job.scheduledAt ? `${fmtDate(job.scheduledAt, "EEEE, MMM d")} at ${fmtTime(job.scheduledAt)} · ${job.durationMins} min` : "Not scheduled yet"}
-            {job.source === "online" && <span className="chip ml-2 bg-gold/30 text-ink">Booked online</span>}
+        <div className="mx-auto max-w-5xl space-y-3">
+          <StatusStepper status={job.status} id={job.id} action={setJobStatus} />
+          <p className="text-center text-[15px] text-muted">
+            {job.status === "COMPLETED" && job.completedAt ? <>Completed: <b className="text-ink">{fmtDate(job.completedAt, "M/d/yy")}, {fmtTime(job.completedAt)}</b></>
+              : job.scheduledAt ? <>Scheduled: <b className="text-ink">{fmtDate(job.scheduledAt, "EEE M/d/yy")}, {fmtTime(job.scheduledAt)}</b></> : "Not scheduled yet"}
+            {job.source === "online" && <span className="chip ml-2 bg-gold text-ink">Booked online</span>}
           </p>
 
-          <div className="grid gap-4 lg:grid-cols-3">
-            <div className="space-y-4 lg:col-span-2">
+          <div className="grid items-start gap-3 lg:grid-cols-[3fr_2fr]">
+            <div className="space-y-3">
+              {/* Customer */}
               <section className="card">
-                <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-                  <h2 className="font-semibold">Customer</h2>
-                  {c.phone && <a href={smsHref(c.phone, fill(tpl.onMyWay, ctx))} className="flex items-center gap-1.5 text-sm font-semibold uppercase text-brand"><Icon name="send" className="h-4 w-4" /> On my way</a>}
+                <div className="flex items-center gap-2 px-4 pb-2 pt-4">
+                  <h2 className="h-card flex-1">Customer</h2>
+                  {c.phone && <a href={smsHref(c.phone, fill(tpl.onMyWay, ctx))} className="btn-text"><Icon name="send" className="h-5 w-5" /> On my way</a>}
                 </div>
-                <div className="flex items-center gap-1 px-4 py-3">
-                  <Link href={`/admin/customers/${c.id}`} className="flex min-w-0 flex-1 items-center gap-3">
-                    <Icon name="customers" className="h-5 w-5 text-slate-400" />
-                    <div className="min-w-0 flex-1"><div className="font-medium">{c.name}</div><div className="text-sm text-slate-500">{c.phone}</div></div>
+                <div className="flex items-center gap-2 border-b border-slate-100 px-4 py-2.5">
+                  <Icon name="user" className="h-6 w-6 text-slate-500" />
+                  <Link href={`/admin/customers/${c.id}`} className="min-w-0 flex-1 pl-2">
+                    <div className="text-[17px] text-ink">{c.name}</div>
+                    <div className="text-sm text-muted">{c.phone}</div>
                   </Link>
-                  {c.phone && <>
-                    <a href={telHref(c.phone)} className="rounded-full p-2 text-brand hover:bg-brand/10" aria-label="Call"><Icon name="phone" /></a>
-                    <a href={smsHref(c.phone)} className="rounded-full p-2 text-brand hover:bg-brand/10" aria-label="Text"><Icon name="chat" /></a>
-                  </>}
-                  <Link href={`/admin/customers/${c.id}`} aria-label="Open customer" className="p-1"><Icon name="chevron" className="h-4 w-4 text-slate-300" /></Link>
+                  {c.phone && <a href={telHref(c.phone)} className="rounded-full p-2 text-brand hover:bg-brand/10" aria-label="Call"><Icon name="phone" /></a>}
+                  {c.phone && <a href={smsHref(c.phone)} className="rounded-full p-2 text-brand hover:bg-brand/10" aria-label="Text"><Icon name="chat" /></a>}
+                  <Link href={`/admin/customers/${c.id}`} aria-label="Open customer"><Icon name="chevron" className="h-5 w-5 text-slate-400" /></Link>
                 </div>
                 {job.address && (
-                  <a href={mapsHref(job.address)} target="_blank" className="flex items-center gap-3 border-t border-slate-100 px-4 py-3 hover:bg-slate-50">
-                    <Icon name="pin" className="h-5 w-5 text-slate-400" /><div className="flex-1"><div className="text-xs text-slate-400">Service address</div>{job.address}</div>
-                  </a>
-                )}
-                {c.phone && job.scheduledAt && (
-                  <a href={smsHref(c.phone, fill(tpl.reminder, ctx))} className="flex items-center gap-3 border-t border-slate-100 px-4 py-3 text-sm text-brand hover:bg-slate-50"><Icon name="chat" className="h-5 w-5" /> Send appointment reminder</a>
-                )}
-                {c.phone && job.lineItems.length > 0 && (
-                  <a href={smsHref(c.phone, fill(tpl.invoice, ctx))} className="flex items-center gap-3 border-t border-slate-100 px-4 py-3 text-sm text-brand hover:bg-slate-50"><Icon name="send" className="h-5 w-5" /> Text {job.status === "QUOTE" ? "quote" : "invoice"} link</a>
+                  <div className="flex items-center gap-2 px-4 py-2.5">
+                    <Icon name="pin" className="h-6 w-6 text-slate-500" />
+                    <div className="min-w-0 flex-1 pl-2"><div className="text-sm text-muted">{job.mobile ? "Service address" : "In shop"}</div><div className="text-[15px]">{job.address}</div></div>
+                    <a href={mapsHref(job.address)} target="_blank" className="rounded-full p-2 text-brand hover:bg-brand/10" aria-label="Directions"><Icon name="pin" /></a>
+                  </div>
                 )}
               </section>
 
-              <section className="card">
-                <h2 className="border-b border-slate-100 px-4 py-3 font-semibold">Line Items</h2>
-                {job.lineItems.map((li) => (
-                  <details key={li.id} className="group border-b border-slate-100">
-                    <summary className="flex cursor-pointer list-none items-start gap-3 px-4 py-3 hover:bg-slate-50">
-                      <div className="flex-1">
-                        <div className="font-medium">{li.name}</div>
-                        {li.vehicle && <div className="text-xs text-slate-500">{vehicleLabel(li.vehicle)}</div>}
+              {/* Line items */}
+              <EditCard
+                title="Line Items"
+                action={saveLineItems}
+                bodyClass="pb-2"
+                view={
+                  <>
+                    {groups.map(([vid, v]) => (
+                      <div key={vid}>
+                        <div className="flex items-center gap-2 border-y border-slate-100 bg-[#f4f5f8] px-4 py-2.5 text-[15px] font-medium">
+                          <Icon name="caret" className="h-4 w-4 text-brand" /> {v ? vehicleLabel(v) : "Other items"}
+                          {v?.size === "LARGE" && <span className="chip bg-gold text-ink">Large SUV</span>}
+                        </div>
+                        <div className="grid grid-cols-[1fr_36px_80px_80px] gap-2 border-b border-slate-100 px-4 py-2 text-xs text-muted"><span>Line Item</span><span className="text-center">Qty</span><span className="text-right">Unit Price</span><span className="text-right">Total</span></div>
+                        {job.lineItems.filter((l) => (l.vehicleId ?? "none") === vid).map((li) => (
+                          <div key={li.id} className="border-b border-slate-100 px-4 py-2.5">
+                            <div className="grid grid-cols-[1fr_36px_80px_80px] items-start gap-2 text-[15px]">
+                              <span className="font-bold uppercase leading-snug">{li.name}</span><span className="text-center">{li.qty}</span><span className="text-right">{money(li.unitPrice)}</span><span className="text-right">{money(li.qty * li.unitPrice)}</span>
+                            </div>
+                            {li.service?.description && (
+                              <details className="mt-1 text-sm text-slate-600">
+                                <summary className="cursor-pointer list-none text-brand">Show description</summary>
+                                <p className="mt-1 whitespace-pre-line">{li.service.description}</p>
+                              </details>
+                            )}
+                          </div>
+                        ))}
                       </div>
-                      <div className="text-right"><div className="font-semibold">{money(li.qty * li.unitPrice)}</div>{li.qty > 1 && <div className="text-xs text-slate-500">{li.qty} × {money(li.unitPrice)}</div>}</div>
-                      <Icon name="edit" className="mt-0.5 h-4 w-4 text-slate-300 group-open:text-brand" />
-                    </summary>
-                    <div className="flex flex-wrap items-end gap-2 bg-slate-50 px-4 py-3">
-                      <form action={updateLineItem} className="flex flex-wrap items-end gap-2">
-                        <input type="hidden" name="id" value={li.id} />
-                        <label className="text-xs text-slate-500">Qty<input name="qty" type="number" min={1} defaultValue={li.qty} className="input mt-1 w-16" /></label>
-                        <label className="text-xs text-slate-500">Price<input name="price" inputMode="decimal" defaultValue={(li.unitPrice / 100).toFixed(2)} className="input mt-1 w-28" /></label>
-                        <button className="btn-primary">Save</button>
+                    ))}
+                    {!job.lineItems.length && <p className="px-4 py-4 text-sm text-muted">No line items yet.</p>}
+                    <details className="border-b border-slate-100">
+                      <summary className="flex cursor-pointer list-none items-center justify-center gap-2 px-4 py-3 text-sm font-medium uppercase tracking-wide text-brand hover:bg-slate-50"><Icon name="plus" className="h-4 w-4" /> Add line item</summary>
+                      <form action={addLineItem} className="grid gap-3 bg-[#f4f5f8] px-4 py-4 sm:grid-cols-2">
+                        <input type="hidden" name="jobId" value={job.id} />
+                        <Field label="Product/Service" className="sm:col-span-2">
+                          <select name="serviceId"><option value="">Custom item…</option>{services.map((s) => <option key={s.id} value={s.id}>{s.name} ({money(s.priceStandard)}{s.priceLarge != null ? ` / ${money(s.priceLarge)}` : ""})</option>)}</select>
+                        </Field>
+                        <Field label="Vehicle" className="sm:col-span-2">
+                          <select name="vehicleId"><option value="">No vehicle</option>{c.vehicles.map((v) => <option key={v.id} value={v.id}>{vehicleLabel(v)}{v.size === "LARGE" ? " (Large SUV)" : ""}</option>)}</select>
+                        </Field>
+                        <Field label="Custom item name"><input name="name" /></Field>
+                        <Field label="Custom price ($)"><input name="price" inputMode="decimal" /></Field>
+                        <button className="btn-primary sm:col-span-2">Add</button>
                       </form>
-                      <form action={removeLineItem}><input type="hidden" name="id" value={li.id} /><button className="btn-danger">Remove</button></form>
+                    </details>
+                    <div className="flex gap-4 px-4 pt-3">
+                      <div className="flex gap-3 self-start pt-1">
+                        <Link href={`/i/${job.id}`} target="_blank" className="text-brand" aria-label="View PDF"><Icon name="download" className="h-6 w-6" /></Link>
+                        {c.phone && <a href={smsHref(c.phone, fill(tpl.invoice, ctx))} className="text-brand" aria-label="Text link"><Icon name="send" className="h-6 w-6" /></a>}
+                      </div>
+                      <div className="ml-auto w-full max-w-[260px] space-y-1.5 text-[15px]">
+                        <Row label="Subtotal" value={money(t.subtotal)} />
+                        {job.adjustments.map((a) => (
+                          <div key={a.id} className="flex items-center justify-between gap-2">
+                            <form action={removeAdjustment}><input type="hidden" name="id" value={a.id} /><button className="text-rose-500" aria-label={`Remove ${a.name}`}><Icon name="close" className="h-4 w-4" /></button></form>
+                            <span className="flex-1 text-right text-slate-600">{a.name}{a.mode === "percent" ? ` (${a.value / 100}%)` : ""}</span>
+                            <span className={adjustmentAmount(a, t.subtotal) < 0 ? "text-rose-600" : ""}>{adjustmentAmount(a, t.subtotal) < 0 ? "−" : "+"}{money(Math.abs(adjustmentAmount(a, t.subtotal)))}</span>
+                          </div>
+                        ))}
+                        {job.discount > 0 && <Row label="Discount" value={`−${money(job.discount)}`} />}
+                        {sp.adjerr && <p className="rounded bg-rose-50 px-2 py-1 text-sm text-rose-700">{sp.adjerr}</p>}
+                        <details key={`adj-${job.adjustments.length}-${sp.adjerr ?? ""}`} className="text-right" open={Boolean(sp.adjerr)}>
+                          <summary className="btn-text cursor-pointer list-none justify-end"><Icon name="plus" className="h-4 w-4" /> Apply adjustment</summary>
+                          <form action={addAdjustment} className="mt-2 space-y-3 rounded bg-[#f4f5f8] p-3 text-left">
+                            <input type="hidden" name="jobId" value={job.id} />
+                            {presets.length > 0 && (
+                              <Field label="Saved fee/discount"><select name="presetId"><option value="">Custom…</option>{presets.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.kind === "fee" ? "+" : "−"}{p.mode === "percent" ? `${p.value / 100}%` : money(p.value)})</option>)}</select></Field>
+                            )}
+                            <Field label="Coupon code"><input name="coupon" placeholder="Optional" className="uppercase" /></Field>
+                            <div className="grid grid-cols-2 gap-2">
+                              <Field label="Name"><input name="name" placeholder="Custom" /></Field>
+                              <Field label="Amount"><input name="value" inputMode="decimal" placeholder="10" /></Field>
+                              <Field label="Type"><select name="kind"><option value="discount">Discount</option><option value="fee">Fee</option></select></Field>
+                              <Field label="In"><select name="mode"><option value="fixed">$</option><option value="percent">%</option></select></Field>
+                            </div>
+                            <button className="btn-primary w-full">Apply</button>
+                          </form>
+                        </details>
+                        {(t.tax > 0 || job.taxRate > 0) && <Row label={`Tax (${job.taxRate / 100}%)${c.taxExempt ? " exempt" : ""}`} value={money(t.tax)} />}
+                        <Row label="Total" value={money(t.total)} bold green />
+                        <Link href={`${base}?tab=payments`} className="flex justify-between font-bold"><span className="flex items-center gap-1"><Icon name="chevron" className="h-4 w-4 text-brand" /> Amount paid</span><span className="text-ok">{money(t.paid)}</span></Link>
+                        <Row label="Amount due" value={money(t.due)} bold green={!t.due} />
+                        {t.tips > 0 && <Row label="Tip" value={money(t.tips)} bold green />}
+                      </div>
                     </div>
-                  </details>
-                ))}
-                <details className="border-b border-slate-100">
-                  <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-semibold uppercase text-brand hover:bg-slate-50"><Icon name="plus" className="h-4 w-4" /> Add line item</summary>
-                  <form action={addLineItem} className="grid gap-2 bg-slate-50 px-4 py-3 sm:grid-cols-2">
+                  </>
+                }
+                form={
+                  <>
                     <input type="hidden" name="jobId" value={job.id} />
-                    <select name="serviceId" className="input sm:col-span-2">
-                      <option value="">Custom item…</option>
-                      {services.map((s) => <option key={s.id} value={s.id}>{s.name} ({money(s.priceStandard)}{s.priceLarge != null ? ` / ${money(s.priceLarge)}` : ""})</option>)}
-                    </select>
-                    <select name="vehicleId" className="input sm:col-span-2">
-                      <option value="">No vehicle</option>
-                      {c.vehicles.map((v) => <option key={v.id} value={v.id}>{vehicleLabel(v)}{v.size === "LARGE" ? " (Large SUV)" : ""}</option>)}
-                    </select>
-                    <input name="name" placeholder="Custom item name" className="input" />
-                    <input name="price" inputMode="decimal" placeholder="Custom price $" className="input" />
-                    <button className="btn-primary sm:col-span-2">Add</button>
-                  </form>
-                </details>
-                <div className="space-y-1 px-4 py-3 text-sm">
-                  <Row label="Subtotal" value={money(t.subtotal)} />
-                  {job.discount > 0 && <Row label="Discount" value={`−${money(job.discount)}`} />}
-                  {t.tax > 0 && <Row label={`Tax (${job.taxRate / 100}%)`} value={money(t.tax)} />}
-                  <Row label="Total" value={money(t.total)} bold />
-                  <Row label="Paid" value={money(t.paid)} />
-                  <Row label="Due" value={money(t.due)} bold warn={t.due > 0} />
-                  <details className="pt-1 text-right">
-                    <summary className="cursor-pointer list-none text-xs text-brand">Discount / tax</summary>
-                    <form action={updateDiscount} className="mt-2 flex flex-wrap items-center justify-end gap-2">
-                      <input type="hidden" name="id" value={job.id} />
-                      <label className="text-slate-500">Discount $ <input name="discount" inputMode="decimal" defaultValue={(job.discount / 100).toFixed(2)} className="input w-24" /></label>
-                      <label className="text-slate-500">Tax % <input name="taxRate" inputMode="decimal" defaultValue={(job.taxRate / 100).toString()} className="input w-16" /></label>
-                      <button className="btn-ghost">Apply</button>
-                    </form>
-                  </details>
-                </div>
-              </section>
+                    {job.lineItems.map((li) => (
+                      <div key={li.id} className="space-y-3 rounded border border-slate-200 p-3">
+                        <input type="hidden" name="li" value={li.id} />
+                        <Field label="Name"><input name={`name_${li.id}`} defaultValue={li.name} /></Field>
+                        <div className="grid grid-cols-[80px_1fr] gap-2">
+                          <Field label="Qty"><input name={`qty_${li.id}`} type="number" min={1} defaultValue={li.qty} /></Field>
+                          <Field label="Unit price ($)"><input name={`price_${li.id}`} inputMode="decimal" defaultValue={(li.unitPrice / 100).toFixed(2)} /></Field>
+                        </div>
+                        <Field label="Vehicle"><select name={`vehicle_${li.id}`} defaultValue={li.vehicleId ?? ""}><option value="">No vehicle</option>{c.vehicles.map((v) => <option key={v.id} value={v.id}>{vehicleLabel(v)}</option>)}</select></Field>
+                        <label className="flex items-center gap-2 text-sm text-rose-600"><input type="checkbox" name={`remove_${li.id}`} /> Remove this item</label>
+                      </div>
+                    ))}
+                    <Field label="Tax rate">
+                      <select name="taxRate" defaultValue={String(job.taxRate)}>
+                        <option value="0">No tax</option>
+                        {taxRates.map((r) => <option key={r.id} value={r.rate}>{r.name} ({r.rate / 100}%)</option>)}
+                        {job.taxRate > 0 && !taxRates.some((r) => r.rate === job.taxRate) && <option value={job.taxRate}>{job.taxRate / 100}%</option>}
+                      </select>
+                    </Field>
+                    {job.discount > 0 && <Field label="Old-style discount ($)"><input name="discount" inputMode="decimal" defaultValue={(job.discount / 100).toFixed(2)} /></Field>}
+                  </>
+                }
+              />
             </div>
 
-            <div className="space-y-4">
-              <section className="card p-4">
-                <h2 className="font-semibold">Schedule & crew</h2>
-                <form action={updateJobSchedule} className="mt-3 space-y-3">
-                  <input type="hidden" name="id" value={job.id} />
-                  <div className="grid grid-cols-2 gap-2">
-                    <input type="date" name="date" defaultValue={local ? format(local, "yyyy-MM-dd") : ""} className="input" min={localDay()} />
-                    <input type="time" name="time" step={900} defaultValue={local ? format(local, "HH:mm") : ""} className="input" />
-                  </div>
-                  <label className="label">Length (minutes)<input name="durationMins" type="number" step={15} defaultValue={job.durationMins} className="input mt-1 normal-case" /></label>
-                  <label className="label">Address<input name="address" defaultValue={job.address ?? ""} className="input mt-1 normal-case" /></label>
-                  <div className="label">Assigned</div>
-                  <div className="space-y-1">
-                    {workers.map((w) => (
-                      <label key={w.id} className="flex items-center gap-2 text-sm">
-                        <input type="checkbox" name="assignee" value={w.id} defaultChecked={job.assignments.some((a) => a.userId === w.id)} />
-                        <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: w.color }} /> {w.name}
-                      </label>
-                    ))}
-                  </div>
-                  <button className="btn-primary w-full">Save</button>
-                </form>
-              </section>
+            <div className="space-y-3">
+              {/* Schedule */}
+              <EditCard
+                title="Schedule"
+                hint="(Optional)"
+                action={updateJobSchedule}
+                view={
+                  <>
+                    <div className="mb-1 rounded-full bg-[#f4f5f8] px-3 py-1.5 text-center text-sm text-muted">{job.allDay ? "All day" : `Estimated duration (${dur(job.durationMins)})`}</div>
+                    <div className="flex gap-3 border-b border-slate-100 py-2.5 text-[15px]"><span className="w-12">Start</span><span>{job.scheduledAt ? `${fmtDate(job.scheduledAt, "M/d/yy")}, ${job.allDay ? "All day" : fmtTime(job.scheduledAt)}` : <span className="text-muted">Not scheduled</span>}</span></div>
+                    <div className="flex gap-3 border-b border-slate-100 py-2.5 text-[15px]"><span className="w-12">End</span><span>{end && !job.allDay ? `${fmtDate(end, "M/d/yy")}, ${fmtTime(end)}` : <span className="text-muted">—</span>}</span></div>
+                    {job.address && <div className="flex gap-3 border-b border-slate-100 py-2.5 text-[15px]"><span className="w-12">Where</span><span>{job.address}</span></div>}
+                    <div className="-mx-4 mt-2 bg-[#f4f5f8] px-4 py-1.5 text-sm text-muted">Assigned</div>
+                    {job.assignments.length ? job.assignments.map((a) => (
+                      <div key={a.userId} className="flex items-center gap-3 border-b border-slate-100 py-2.5 last:border-0">
+                        <span className="flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold text-white" style={{ background: a.user.color }}>{a.user.name.slice(0, 1)}</span>{a.user.name}
+                      </div>
+                    )) : <p className="py-2.5 text-[15px] text-muted">Nobody yet</p>}
+                  </>
+                }
+                form={
+                  <>
+                    <input type="hidden" name="id" value={job.id} />
+                    <div className="grid grid-cols-2 gap-3">
+                      <Field label="Start date"><input type="date" name="date" defaultValue={local ? format(local, "yyyy-MM-dd") : ""} /></Field>
+                      <Field label="Start time"><input type="time" name="time" step={900} defaultValue={local ? format(local, "HH:mm") : ""} /></Field>
+                    </div>
+                    <Field label="Estimated duration (minutes)"><input name="durationMins" type="number" step={15} defaultValue={job.durationMins} /></Field>
+                    <Toggle name="allDay" label="All day" defaultChecked={job.allDay} />
+                    <Toggle name="mobile" label="Mobile (we go to them)" defaultChecked={job.mobile} />
+                    <Field label="Address"><input name="address" defaultValue={job.address ?? ""} /></Field>
+                    {job.status === "COMPLETED" && (
+                      <Field label="Completed on"><input type="datetime-local" name="completedAt" defaultValue={job.completedAt ? format(toLocal(job.completedAt), "yyyy-MM-dd'T'HH:mm") : ""} /></Field>
+                    )}
+                    <div>
+                      <div className="label">Assigned</div>
+                      {workers.map((w) => (
+                        <label key={w.id} className="flex items-center gap-3 border-b border-slate-100 py-2 text-[15px] last:border-0">
+                          <input type="checkbox" name="assignee" value={w.id} defaultChecked={job.assignments.some((a) => a.userId === w.id)} className="h-5 w-5 accent-[var(--color-brand)]" />
+                          <span className="h-3 w-3 rounded-full" style={{ background: w.color }} /> {w.name}
+                        </label>
+                      ))}
+                    </div>
+                  </>
+                }
+              />
 
-              <section className="card p-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="font-semibold">Checklist</h2>
-                  <span className="text-sm text-slate-500">{doneCount}/{job.checklist.length}</span>
-                </div>
-                <ul className="mt-2 space-y-1 text-sm">
-                  {job.checklist.map((i) => (
-                    <li key={i.id} className={`flex items-center gap-2 ${i.done ? "text-slate-400 line-through" : ""}`}>
-                      <span className={`flex h-4 w-4 items-center justify-center rounded border ${i.done ? "border-ok bg-ok text-white" : "border-slate-300"}`}>{i.done && <Icon name="check" className="h-3 w-3" />}</span>{i.label}
-                    </li>
+              {/* Tags */}
+              <EditCard
+                title="Tags"
+                action={setJobTags}
+                view={job.tags.length ? <TagBadges tags={job.tags} /> : <p className="text-[15px] text-muted">None</p>}
+                form={
+                  <>
+                    <input type="hidden" name="id" value={job.id} />
+                    <div className="flex flex-wrap gap-2">
+                      {allTags.map((tg) => (
+                        <label key={tg.id} className="flex cursor-pointer items-center gap-2 rounded border border-slate-200 px-3 py-1.5 text-sm has-[:checked]:border-transparent has-[:checked]:text-white" style={{ ["--c" as string]: tg.color }}>
+                          <input type="checkbox" name="tag" value={tg.id} defaultChecked={job.tags.some((x) => x.id === tg.id)} className="peer sr-only" />
+                          <span className="h-2.5 w-2.5 rounded-full peer-checked:bg-white" style={{ background: tg.color }} /> {tg.name}
+                        </label>
+                      ))}
+                    </div>
+                    <Link href="/admin/preferences/tags" className="btn-text">Manage tags</Link>
+                  </>
+                }
+              />
+
+              {/* Texts to send */}
+              {c.phone && texts.length > 0 && (
+                <section className="card">
+                  <h2 className="h-card px-4 pb-2 pt-4">Messages</h2>
+                  {texts.map((m) => (
+                    <a key={m.label} href={smsHref(c.phone, fill(m.body, ctx))} className="flex items-center gap-3 border-t border-slate-100 px-4 py-3 text-[15px] hover:bg-slate-50">
+                      <Icon name="chat" className="h-5 w-5 text-slate-500" /><span className="flex-1">{m.label}</span><span className="btn-text">Send</span>
+                    </a>
                   ))}
-                </ul>
-              </section>
+                  {!c.remindersOn && <p className="border-t border-slate-100 px-4 py-2 text-xs text-muted">This customer opted out of automated reminders.</p>}
+                </section>
+              )}
 
-              <section className="card space-y-2 p-4">
-                <h2 className="font-semibold">Status</h2>
-                <form action={setJobStatus} className="flex gap-2">
-                  <input type="hidden" name="id" value={job.id} />
-                  <select name="status" defaultValue={job.status} className="input">
-                    <option value="QUOTE">Quote</option><option value="SCHEDULED">Scheduled</option><option value="IN_PROGRESS">In progress</option>
-                    <option value="COMPLETED">Completed</option><option value="CANCELED">Canceled</option>
-                  </select>
-                  <button className="btn-ghost">Set</button>
-                </form>
-                <form action={deleteJob}><input type="hidden" name="id" value={job.id} /><ConfirmButton message="Delete this job permanently?" className="btn-danger w-full">Delete job</ConfirmButton></form>
-              </section>
+              {/* Checklist */}
+              {job.checklist.length > 0 && (
+                <section className="card px-4 pb-3 pt-4">
+                  <div className="flex items-center justify-between"><h2 className="h-card">Checklist</h2><span className="text-sm text-muted">{doneCount}/{job.checklist.length}</span></div>
+                  <ul className="mt-2 text-[15px]">
+                    {job.checklist.map((i) => (
+                      <li key={i.id} className={`flex items-center gap-3 border-b border-slate-100 py-2 last:border-0 ${i.done ? "text-muted line-through" : ""}`}>
+                        <span className={`flex h-5 w-5 items-center justify-center rounded border ${i.done ? "border-ok bg-ok text-white" : "border-slate-300"}`}>{i.done && <Icon name="check" className="h-3.5 w-3.5" />}</span>{i.label}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              {/* Notes */}
+              <EditCard
+                title="Notes"
+                action={updateJobNotes}
+                view={
+                  <>
+                    <InfoRow label="From the customer">{job.customerNotes}</InfoRow>
+                    <InfoRow label="Internal (team only)">{job.internalNotes}</InfoRow>
+                  </>
+                }
+                form={
+                  <>
+                    <input type="hidden" name="id" value={job.id} />
+                    <Field label="From the customer"><textarea name="customerNotes" defaultValue={job.customerNotes ?? ""} rows={3} /></Field>
+                    <Field label="Internal (team only)"><textarea name="internalNotes" defaultValue={job.internalNotes ?? ""} rows={3} /></Field>
+                  </>
+                }
+              />
             </div>
           </div>
-        </>
+        </div>
       )}
 
       {tab === "payments" && (
-        <PaymentsTab job={job} t={t} add={sp.add} filter={sp.pf} err={sp.sqerr} invoiceTemplate={tpl.invoice} ctx={{ businessName: settings.businessName, customerName: c.name }} />
+        <PaymentsTab job={job} t={t} add={sp.add} filter={sp.pf} err={sp.sqerr} invoiceTemplate={tpl.invoice} methods={settings.customMethods} ctx={{ businessName: settings.businessName, customerName: c.name }} />
       )}
 
       {tab === "photos" && (
-        <div className="space-y-4">
+        <div className="mx-auto max-w-5xl space-y-3">
           <section className="card p-4"><PhotoUploader jobId={job.id} /></section>
           {(["before", "after", "damage", "other"] as const).map((k) => {
             const ps = job.photos.filter((p) => p.kind === k);
             if (!ps.length) return null;
             return (
               <section key={k} className="card p-4">
-                <h2 className="mb-3 font-semibold capitalize">{k}</h2>
+                <h2 className="h-card mb-3 capitalize">{k}</h2>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
                   {ps.map((p) => (
                     <div key={p.id} className="group relative">
-                      <a href={`/api/photos/${p.id}`} target="_blank"><img src={`/api/photos/${p.id}`} alt={`${k} photo`} className="aspect-square w-full rounded-md object-cover" loading="lazy" /></a>
-                      <form action={deletePhoto} className="absolute right-1 top-1 opacity-0 group-hover:opacity-100"><input type="hidden" name="id" value={p.id} /><ConfirmButton message="Delete this photo?" className="rounded bg-white/90 p-1 text-rose-600"><Icon name="trash" className="h-4 w-4" /></ConfirmButton></form>
-                      <div className="mt-0.5 text-[11px] text-slate-400">{p.uploadedBy} · {fmtDate(p.createdAt, "M/d h:mm a")}</div>
+                      <a href={`/api/photos/${p.id}`} target="_blank"><img src={`/api/photos/${p.id}`} alt={`${k} photo`} className="aspect-square w-full rounded object-cover" loading="lazy" /></a>
+                      <form action={deletePhoto} className="absolute right-1 top-1 sm:opacity-0 sm:group-hover:opacity-100"><input type="hidden" name="id" value={p.id} /><ConfirmButton message="Delete this photo?" className="rounded bg-white/90 p-1 text-rose-600"><Icon name="trash" className="h-4 w-4" /></ConfirmButton></form>
+                      <div className="mt-0.5 text-[11px] text-muted">{p.uploadedBy} · {fmtDate(p.createdAt, "M/d h:mm a")}</div>
                     </div>
                   ))}
                 </div>
               </section>
             );
           })}
-          {!job.photos.length && <p className="py-8 text-center text-sm text-slate-400">No photos yet. Your crew can add them from the worker app too.</p>}
+          {!job.photos.length && <p className="py-8 text-center text-sm text-muted">No photos yet. Your crew can add them from the crew app too.</p>}
         </div>
       )}
 
       {tab === "notes" && (
-        <div className="mx-auto max-w-3xl space-y-4">
-          <section className="card p-4">
-            <form action={updateJobNotes} className="space-y-2">
-              <input type="hidden" name="id" value={job.id} />
-              <label className="label">From the customer</label>
-              <textarea name="customerNotes" defaultValue={job.customerNotes ?? ""} rows={3} className="input" />
-              <label className="label">Internal (team only)</label>
-              <textarea name="internalNotes" defaultValue={job.internalNotes ?? ""} rows={3} className="input" />
-              <SaveButton label="Save notes" />
-            </form>
-          </section>
+        <div className="mx-auto max-w-3xl space-y-3">
+          <EditCard
+            title="Notes"
+            action={updateJobNotes}
+            view={<><InfoRow label="From the customer">{job.customerNotes}</InfoRow><InfoRow label="Internal (team only)">{job.internalNotes}</InfoRow></>}
+            form={<><input type="hidden" name="id" value={job.id} /><Field label="From the customer"><textarea name="customerNotes" defaultValue={job.customerNotes ?? ""} rows={3} /></Field><Field label="Internal (team only)"><textarea name="internalNotes" defaultValue={job.internalNotes ?? ""} rows={3} /></Field></>}
+          />
           {job.notes.length > 0 && (
-            <section className="card divide-y divide-slate-100">
+            <section className="card">
+              <h2 className="h-card px-4 pb-2 pt-4">From the crew</h2>
               {job.notes.map((n) => (
-                <div key={n.id} className="px-4 py-3 text-sm">
-                  <div className="text-xs text-slate-400">{n.author?.name ?? "Team"} · {fmtDate(n.createdAt, "M/d h:mm a")}</div>
+                <div key={n.id} className="border-t border-slate-100 px-4 py-3 text-[15px]">
+                  <div className="text-xs text-muted">{n.author?.name ?? "Team"} · {fmtDate(n.createdAt, "M/d h:mm a")}</div>
                   {n.body}
                 </div>
               ))}
@@ -299,15 +425,16 @@ export default async function JobPage({ params, searchParams }: { params: Promis
           )}
         </div>
       )}
-
     </div>
   );
 }
 
-function Row({ label, value, bold, warn }: { label: string; value: string; bold?: boolean; warn?: boolean }) {
+const dur = (m: number) => `${Math.floor(m / 60) ? `${Math.floor(m / 60)} hour${Math.floor(m / 60) > 1 ? "s" : ""}` : ""}${m % 60 ? ` ${m % 60} mins` : ""}`.trim();
+
+function Row({ label, value, bold, green }: { label: string; value: string; bold?: boolean; green?: boolean }) {
   return (
-    <div className={`flex justify-between ${bold ? "font-semibold" : ""} ${warn ? "text-rose-600" : ""}`}>
-      <span className="text-slate-500">{label}</span><span>{value}</span>
+    <div className={`flex justify-between ${bold ? "font-bold" : ""}`}>
+      <span className={bold ? "text-ink" : "text-slate-600"}>{label}</span><span className={green ? "text-ok" : ""}>{value}</span>
     </div>
   );
 }

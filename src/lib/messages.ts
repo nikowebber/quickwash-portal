@@ -1,13 +1,21 @@
 import { fmtDate, fmtTime } from "./format";
 import { firstName } from "./links";
 
-type Ctx = { businessName: string; customerName: string; scheduledAt?: Date | null; total?: string; link?: string };
+type Ctx = { businessName: string; customerName: string; scheduledAt?: Date | null; total?: string; link?: string; review?: string };
 
 export const DEFAULT_TEMPLATES = {
   onMyWay: "Hi {first}, this is {business}! We're on our way to you now. See you soon!",
   reminder: "Hi {first}, reminder from {business}: your detail is scheduled for {date} at {time}. Reply here with any questions!",
   invoice: "Hi {first}, thanks for choosing {business}! Your total is {total}. You can view and pay here: {link}",
+  msgScheduled: "Hi {first}, {business} has scheduled your appointment for {date} at {time}.",
+  msgCompleted: "Hi {first}, your vehicle is all done! Thanks for choosing {business}.",
+  msgReview: "Hi {first}, thanks again for choosing {business}! Would you mind leaving us a quick review? {review}",
+  msgCanceled: "Hi {first}, your appointment with {business} on {date} has been canceled. Reply here to reschedule.",
+  msgReady: "Hi {first}, your vehicle is ready for pickup!",
 };
+export type TemplateKey = keyof typeof DEFAULT_TEMPLATES;
+
+export const PLACEHOLDERS = "{first}, {name}, {business}, {date}, {time}, {total}, {link}, {review}";
 
 export function fill(template: string, c: Ctx) {
   return template
@@ -17,16 +25,15 @@ export function fill(template: string, c: Ctx) {
     .replaceAll("{date}", fmtDate(c.scheduledAt ?? null))
     .replaceAll("{time}", fmtTime(c.scheduledAt ?? null))
     .replaceAll("{total}", c.total ?? "")
-    .replaceAll("{link}", c.link ?? "");
+    .replaceAll("{link}", c.link ?? "")
+    .replaceAll("{review}", c.review ?? "");
 }
 
-type TemplateSettings = { onMyWay?: string | null; reminder?: string | null; invoice?: string | null };
+type TemplateSettings = Partial<Record<TemplateKey, string | null>>;
 
 /** The owner's saved text templates, falling back to the defaults for any left blank. */
 export function templates(s: TemplateSettings) {
-  return {
-    onMyWay: s.onMyWay?.trim() || DEFAULT_TEMPLATES.onMyWay,
-    reminder: s.reminder?.trim() || DEFAULT_TEMPLATES.reminder,
-    invoice: s.invoice?.trim() || DEFAULT_TEMPLATES.invoice,
-  };
+  const out = {} as Record<TemplateKey, string>;
+  for (const k of Object.keys(DEFAULT_TEMPLATES) as TemplateKey[]) out[k] = s[k]?.trim() || DEFAULT_TEMPLATES[k];
+  return out;
 }

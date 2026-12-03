@@ -10,7 +10,7 @@ export async function login(_: string | null, fd: FormData) {
   if (!user || !user.active || !(await bcrypt.compare(String(fd.get("password") ?? ""), user.passwordHash)))
     return "That email and password don't match.";
   await startSession({ uid: user.id, role: user.role, name: user.name });
-  redirect(user.role === "OWNER" ? "/admin" : "/worker");
+  redirect(user.role === "OWNER" ? "/admin/calendar" : "/worker");
 }
 
 export async function logout() {

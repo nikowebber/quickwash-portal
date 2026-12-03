@@ -18,12 +18,13 @@ type Props = {
   filter?: string;
   err?: string;
   invoiceTemplate: string;
+  methods?: string;
   ctx: { businessName: string; customerName: string };
 };
 
 const STATUS: Record<string, { label: string; chip: string; bar: string }> = {
   paid: { label: "Paid", chip: "bg-ok text-white", bar: "border-ok" },
-  pending: { label: "Pending", chip: "bg-gold text-ink", bar: "border-gold" },
+  pending: { label: "Pending", chip: "bg-warn text-ink", bar: "border-warn" },
   past_due: { label: "Past due", chip: "bg-rose-500 text-white", bar: "border-rose-500" },
   failed: { label: "Failed", chip: "bg-rose-100 text-rose-700", bar: "border-rose-300" },
   refunded: { label: "Refunded", chip: "bg-slate-400 text-white", bar: "border-slate-400" },
@@ -31,11 +32,12 @@ const STATUS: Record<string, { label: string; chip: string; bar: string }> = {
   canceled: { label: "Canceled", chip: "bg-slate-100 text-slate-500", bar: "border-slate-200" },
 };
 const FILTERS = [["all", "All"], ["pending", "Pending"], ["paid", "Paid"], ["past_due", "Past due"], ["failed", "Failed"], ["refunded", "Refunded"]] as const;
-const METHOD: Record<string, string> = { square_card: "Card (Square)", square_invoice: "Square invoice", cash: "Cash", check: "Check", card: "Card", square: "Square", venmo: "Venmo", zelle: "Zelle", other: "Other" };
+export const METHOD: Record<string, string> = { square_card: "Card (Square)", square_invoice: "Square invoice", cash: "Cash", check: "Check", card: "Card", square: "Square", venmo: "Venmo", zelle: "Zelle", other: "Other" };
 
 const viewStatus = (p: Payment) => (p.status === "pending" && p.dueAt && p.dueAt < new Date() ? "past_due" : p.status);
 
-export async function PaymentsTab({ job, t, add, filter = "all", err, invoiceTemplate, ctx }: Props) {
+export async function PaymentsTab({ job, t, add, filter = "all", err, invoiceTemplate, methods = "", ctx }: Props) {
+  const custom = methods.split("\n").map((m) => m.trim()).filter(Boolean);
   const cfg = squareConfig();
   const conn = cfg.configured ? await getConnection() : null;
   const square = Boolean(conn?.locationId);
@@ -53,12 +55,12 @@ export async function PaymentsTab({ job, t, add, filter = "all", err, invoiceTem
   ] as const;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="mx-auto max-w-3xl space-y-3">
       {err && <div className="rounded-md bg-rose-50 px-4 py-3 text-sm text-rose-700">{err}</div>}
 
       <section className="card">
         <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-          <h2 className="font-semibold">Payments</h2>
+          <h2 className="h-card">Payments</h2>
           <div className="text-right text-sm"><span className="text-slate-500">Due </span><span className={`font-semibold ${t.due ? "text-rose-600" : "text-ok"}`}>{money(t.due)}</span><span className="text-slate-400"> of {money(t.total)}</span></div>
         </div>
         {job.payments.length > 0 && (
@@ -116,7 +118,7 @@ export async function PaymentsTab({ job, t, add, filter = "all", err, invoiceTem
       </section>
 
       <section className="card">
-        <div className="flex items-center gap-2 border-b border-slate-100 px-4 py-3"><Icon name="plus" className="h-4 w-4 text-brand" /><h2 className="font-semibold">Add payment</h2></div>
+        <div className="flex items-center gap-2 border-b border-slate-100 px-4 py-3"><Icon name="plus" className="h-4 w-4 text-brand" /><h2 className="h-card">Add payment</h2></div>
         <div className="flex gap-1 overflow-x-auto border-b border-slate-100 px-3 py-2">
           {ADD_TABS.map(([k, label]) => (
             <Link key={k} href={`${base}&add=${k}`} scroll={false} className={`chip shrink-0 ${mode === k ? "bg-brand text-white" : "bg-slate-100 text-slate-600"}`}>{label}</Link>
@@ -173,7 +175,7 @@ export async function PaymentsTab({ job, t, add, filter = "all", err, invoiceTem
               <label className="label">Amount<input name="amount" inputMode="decimal" defaultValue={amountDue} className="input mt-1" required /></label>
               <label className="label">Tip<input name="tip" inputMode="decimal" placeholder="0.00" className="input mt-1" /></label>
               <label className="label">Method
-                <select name="method" className="input mt-1 normal-case">{["cash", "check", "venmo", "zelle", "card", "other"].map((m) => <option key={m} value={m}>{METHOD[m]}</option>)}</select>
+                <select name="method" className="input mt-1 normal-case">{["cash", "check", "card", "other"].map((m) => <option key={m} value={m}>{METHOD[m]}</option>)}{custom.map((m) => <option key={m} value={m.toLowerCase()}>{m}</option>)}</select>
               </label>
               <label className="label">Title<input name="title" placeholder="Payment" className="input mt-1 normal-case" /></label>
               <label className="label sm:col-span-2">Note<input name="note" className="input mt-1 normal-case" /></label>

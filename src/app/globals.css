@@ -7,11 +7,13 @@
   --color-sky-600: #2f9fd0;
   --color-gold: #eecc60;
   --color-gold-600: #d4ad35;
-  --color-ink: #334155;
+  --color-ink: #222428;
   --color-canvas: #f4f5f8;
   --color-brand: #3a87de;
   --color-brand-700: #2a6fc0;
-  --color-ok: #10b955;
+  --color-ok: #2dd36f;
+  --color-warn: #ffc409;
+  --color-muted: #92949c;
   --font-sans: var(--font-roboto), system-ui, sans-serif;
   --font-display: var(--font-montserrat), system-ui, sans-serif;
 }
@@ -22,20 +24,38 @@ body {
   font-family: var(--font-sans);
 }
 
-h1, h2, h3, .font-display { font-family: var(--font-display); }
+/* Urable uses Roboto everywhere inside the app; Montserrat stays for public pages. */
+.font-display { font-family: var(--font-display); }
 
 /* iOS home-screen app: respect the notch and home indicator */
 .pt-safe { padding-top: env(safe-area-inset-top); }
 .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
 html { -webkit-tap-highlight-color: transparent; }
 
-@utility card { @apply rounded-lg bg-white shadow-[0_1px_3px_rgba(0,0,0,0.08)] ring-1 ring-slate-200/70; }
-@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition disabled:opacity-50; }
-@utility btn-primary { @apply btn bg-brand text-white uppercase tracking-wide hover:bg-brand-700; }
+@utility card { @apply rounded-lg bg-white shadow-[0_2px_4px_rgba(0,0,0,0.08),0_0_1px_rgba(0,0,0,0.12)]; }
+@utility btn { @apply inline-flex items-center justify-center gap-2 rounded px-4 py-2 text-sm font-medium uppercase tracking-wide transition disabled:opacity-50; }
+@utility btn-primary { @apply btn bg-brand text-white shadow-sm hover:bg-brand-700; }
 @utility btn-sky { @apply btn bg-sky-600 text-white hover:bg-sky; }
 @utility btn-gold { @apply btn bg-gold text-navy hover:bg-gold-600; }
-@utility btn-ghost { @apply btn bg-white text-ink ring-1 ring-slate-300 hover:bg-slate-50; }
-@utility btn-danger { @apply btn bg-white text-rose-600 ring-1 ring-rose-200 hover:bg-rose-50; }
-@utility input { @apply w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-base outline-none sm:text-sm focus:border-brand focus:ring-2 focus:ring-brand/30; }
-@utility label { @apply mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500; }
-@utility chip { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold; }
+@utility btn-ghost { @apply btn bg-white text-ink shadow-[0_1px_3px_rgba(0,0,0,0.18)] hover:bg-slate-50; }
+@utility btn-danger { @apply btn bg-white text-rose-600 shadow-[0_1px_3px_rgba(0,0,0,0.18)] hover:bg-rose-50; }
+@utility btn-text { @apply inline-flex items-center gap-1.5 text-sm font-medium uppercase tracking-wide text-brand hover:opacity-80; }
+@utility input { @apply w-full rounded border border-slate-300 bg-white px-3 py-2.5 text-base text-ink outline-none sm:text-sm focus:border-brand focus:ring-1 focus:ring-brand; }
+@utility label { @apply mb-1 block text-xs text-muted; }
+@utility chip { @apply inline-flex items-center rounded px-1.5 py-0.5 text-[13px] font-bold leading-tight; }
+@utility h-card { @apply text-xl font-bold text-ink; }
+
+/* Material-style outlined field: the label sits on the border, like Urable's inputs. */
+.field { position: relative; display: block; }
+.field > span { position: absolute; left: 10px; top: -8px; padding: 0 4px; background: #fff; font-size: 12px; color: #6b7280; line-height: 16px; pointer-events: none; }
+.field > input, .field > select, .field > textarea { width: 100%; border: 1px solid #c3c5cb; border-radius: 4px; background: #fff; padding: 14px 12px 10px; font-size: 16px; color: var(--color-ink); outline: none; }
+@media (min-width: 640px) { .field > input, .field > select, .field > textarea { font-size: 15px; } }
+.field > input:focus, .field > select:focus, .field > textarea:focus { border-color: var(--color-brand); box-shadow: 0 0 0 1px var(--color-brand); }
+.field:focus-within > span { color: var(--color-brand); }
+
+/* iOS-style switch, like Urable's toggles */
+.switch { appearance: none; width: 40px; height: 22px; border-radius: 999px; background: #c9ccd3; position: relative; cursor: pointer; transition: background .15s; flex-shrink: 0; }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 999px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .15s; }
+.switch:checked, .switch[aria-checked="true"] { background: var(--color-brand); }
+.switch:checked::after, .switch[aria-checked="true"]::after { transform: translateX(18px); }
+.switch:disabled { opacity: .6; cursor: default; }

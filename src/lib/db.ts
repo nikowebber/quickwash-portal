@@ -7,6 +7,8 @@ function datasourceUrl() {
   return url + (url.includes("?") ? "&" : "?") + "pgbouncer=true&connection_limit=1";
 }
 
-const g = globalThis as unknown as { prisma?: PrismaClient };
-export const db = g.prisma ?? new PrismaClient({ datasourceUrl: datasourceUrl() });
+// Image bytes are only loaded where they're served (the /api/media routes ask for them by name).
+const make = () => new PrismaClient({ datasourceUrl: datasourceUrl(), omit: { service: { photo: true }, settings: { logo: true } } });
+const g = globalThis as unknown as { prisma?: ReturnType<typeof make> };
+export const db = g.prisma ?? make();
 if (process.env.NODE_ENV !== "production") g.prisma = db;
