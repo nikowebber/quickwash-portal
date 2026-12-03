@@ -1,9 +1,18 @@
 import type { LineItem, Payment } from "@prisma/client";
 
-export function jobTotals(job: { lineItems: LineItem[]; payments: Payment[]; discount: number; taxRate: number }) {
+type Adj = { kind: string; mode: string; value: number };
+
+/** Cents an adjustment adds (fee) or takes off (discount, negative), given the line-item subtotal. */
+export function adjustmentAmount(a: Adj, subtotal: number) {
+  const amt = a.mode === "percent" ? Math.round((subtotal * a.value) / 10000) : a.value;
+  return a.kind === "fee" ? amt : -amt;
+}
+
+export function jobTotals(job: { lineItems: LineItem[]; payments: Payment[]; discount: number; taxRate: number; adjustments?: Adj[]; customer?: { taxExempt?: boolean } }) {
   const subtotal = job.lineItems.reduce((s, li) => s + li.qty * li.unitPrice, 0);
-  const afterDiscount = Math.max(0, subtotal - job.discount);
-  const tax = Math.round((afterDiscount * job.taxRate) / 10000);
+  const adjust = (job.adjustments ?? []).reduce((s, a) => s + adjustmentAmount(a, subtotal), 0);
+  const afterDiscount = Math.max(0, subtotal + adjust - job.discount);
+  const tax = job.customer?.taxExempt ? 0 : Math.round((afterDiscount * job.taxRate) / 10000);
   const total = afterDiscount + tax;
   const settled = job.payments.filter(isSettled);
   const paid = settled.reduce((s, p) => s + p.amount - p.refunded, 0);
@@ -16,6 +25,8 @@ export const jobInclude = {
   lineItems: { include: { vehicle: true }, orderBy: { sort: "asc" as const } },
   payments: { orderBy: { paidAt: "asc" as const } },
   assignments: { include: { user: true } },
+  adjustments: true,
+  tags: true,
 } as const;
 
 export function vehicleLabel(v: { year?: string | null; make: string; model: string; color?: string | null }) {

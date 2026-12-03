@@ -45,8 +45,8 @@ export default async function Dashboard() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map((s) => (
           <div key={s.label} className="card p-4">
-            <div className="label">{s.label}</div>
-            <div className={`font-display text-2xl font-bold ${s.warn ? "text-rose-600" : "text-ink"}`}>{s.value}</div>
+            <div className="text-sm font-bold text-ink">{s.label}</div>
+            <div className={`text-2xl font-bold ${s.warn ? "text-rose-600" : "text-ink"}`}>{s.value}</div>
             <div className="text-xs text-slate-500">{s.sub}</div>
           </div>
         ))}
@@ -71,7 +71,7 @@ function Section({ title, empty, more, children }: { title: string; empty: strin
   return (
     <section className="card overflow-hidden">
       <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-        <h2 className="font-bold text-ink">{title}</h2>
+        <h2 className="h-card">{title}</h2>
         {more && <Link href={more} className="text-sm text-brand hover:underline">See all</Link>}
       </div>
       {children.length ? children : <p className="px-4 py-8 text-center text-sm text-slate-400">{empty}</p>}

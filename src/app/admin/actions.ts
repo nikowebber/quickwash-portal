@@ -40,6 +40,45 @@ export async function saveCustomer(fd: FormData) {
   redirect(`/admin/customers/${c.id}`);
 }
 
+/** Customer Info / Notes cards on the customer page (no redirect, the card just closes). */
+export async function saveCustomerInfo(fd: FormData) {
+  await requireOwner();
+  const id = String(fd.get("id"));
+  if (fd.get("notesOnly")) {
+    await db.customer.update({ where: { id }, data: { notes: str(fd, "notes") } });
+  } else {
+    await db.customer.update({
+      where: { id },
+      data: {
+        name: str(fd, "name") ?? "Unnamed", email: str(fd, "email"), phone: str(fd, "phone"), address: str(fd, "address"),
+        source: str(fd, "source"), kind: fd.get("kind") === "business" ? "business" : "person", company: str(fd, "company"),
+        creditBalance: toCents(fd.get("creditBalance")),
+        taxExempt: fd.get("taxExempt") === "on", remindersOn: fd.get("remindersOn") === "on",
+        offersOn: fd.get("offersOn") === "on", reviewsOn: fd.get("reviewsOn") === "on",
+        tags: { set: fd.getAll("tag").map((t) => ({ id: String(t) })) },
+      },
+    });
+  }
+  revalidatePath("/admin/customers", "layout");
+}
+
+export async function setCustomerStage(fd: FormData) {
+  await requireOwner();
+  const stage = String(fd.get("stage"));
+  if (!["LEAD", "NEW", "CONTACTED", "EXISTING"].includes(stage)) return;
+  await db.customer.update({ where: { id: String(fd.get("id")) }, data: { stage } });
+  revalidatePath("/admin/customers", "layout");
+}
+
+export async function deleteCustomer(fd: FormData) {
+  await requireOwner();
+  const id = String(fd.get("id"));
+  if ((await db.job.count({ where: { customerId: id } })) > 0) return;
+  await db.customer.delete({ where: { id } });
+  revalidatePath("/admin/customers");
+  redirect("/admin/customers");
+}
+
 export async function saveVehicle(fd: FormData) {
   await requireOwner();
   const id = str(fd, "id");
@@ -113,21 +152,98 @@ export async function createJob(fd: FormData) {
 export async function updateJobSchedule(fd: FormData) {
   await requireOwner();
   const id = String(fd.get("id"));
-  const scheduledAt = parseWhen(fd);
+  const allDay = fd.get("allDay") === "on";
+  const date = str(fd, "date");
+  const scheduledAt = allDay && date ? fromLocal(date, 8 * 60) : parseWhen(fd);
   const job = await db.job.findUniqueOrThrow({ where: { id } });
+  const completed = str(fd, "completedAt");
   await db.job.update({
     where: { id },
     data: {
       scheduledAt,
+      allDay,
+      mobile: fd.has("mobile") ? fd.get("mobile") === "on" : undefined,
       durationMins: Number(fd.get("durationMins")) || job.durationMins,
       address: str(fd, "address"),
       status: job.status === "QUOTE" && scheduledAt ? "SCHEDULED" : job.status,
+      ...(completed ? { completedAt: fromLocal(completed.slice(0, 10), Number(completed.slice(11, 13)) * 60 + Number(completed.slice(14, 16))) } : {}),
     },
   });
   await db.jobAssignment.deleteMany({ where: { jobId: id } });
   const assignees = fd.getAll("assignee").map(String);
   if (assignees.length) await db.jobAssignment.createMany({ data: assignees.map((userId) => ({ jobId: id, userId })) });
   revalidatePath("/admin", "layout");
+}
+
+/** Line Items card in edit mode: name, qty, price, vehicle and remove for every item, plus the job's tax rate. */
+export async function saveLineItems(fd: FormData) {
+  await requireOwner();
+  const ids = fd.getAll("li").map(String);
+  let jobId = "";
+  for (const id of ids) {
+    if (fd.get(`remove_${id}`) === "on") { jobId = (await db.lineItem.delete({ where: { id } })).jobId; continue; }
+    const li = await db.lineItem.update({
+      where: { id },
+      data: {
+        name: str(fd, `name_${id}`) ?? "Item",
+        qty: Math.max(1, Number(fd.get(`qty_${id}`)) || 1),
+        unitPrice: toCents(fd.get(`price_${id}`)),
+        vehicleId: str(fd, `vehicle_${id}`),
+      },
+    });
+    jobId = li.jobId;
+  }
+  const target = str(fd, "jobId") ?? jobId;
+  if (target) {
+    await db.job.update({
+      where: { id: target },
+      data: {
+        taxRate: Math.max(0, Number(fd.get("taxRate")) || 0),
+        ...(fd.has("discount") ? { discount: toCents(fd.get("discount")) } : {}),
+      },
+    });
+  }
+  revalidatePath("/admin", "layout");
+}
+
+export async function addAdjustment(fd: FormData) {
+  await requireOwner();
+  const jobId = String(fd.get("jobId"));
+  const code = str(fd, "coupon")?.toUpperCase();
+  const presetId = str(fd, "presetId");
+  if (code) {
+    const cp = await db.coupon.findUnique({ where: { code } });
+    if (!cp || !cp.active || (cp.expiresAt && cp.expiresAt < new Date()) || (cp.maxUses != null && cp.uses >= cp.maxUses)) redirect(`/admin/jobs/${jobId}?adjerr=${encodeURIComponent(`Coupon ${code} isn't valid or has expired.`)}`);
+    await db.$transaction([
+      db.jobAdjustment.create({ data: { jobId, name: `Coupon ${cp.code}`, kind: "discount", mode: cp.mode, value: cp.value, couponId: cp.id } }),
+      db.coupon.update({ where: { id: cp.id }, data: { uses: { increment: 1 } } }),
+    ]);
+  } else if (presetId) {
+    const p = await db.feeDiscount.findUniqueOrThrow({ where: { id: presetId } });
+    await db.jobAdjustment.create({ data: { jobId, name: p.name, kind: p.kind, mode: p.mode, value: p.value } });
+  } else {
+    const mode = fd.get("mode") === "percent" ? "percent" : "fixed";
+    const raw = parseFloat(String(fd.get("value") ?? "").replace(/[$,%]/g, ""));
+    if (!(raw > 0)) redirect(`/admin/jobs/${jobId}?adjerr=${encodeURIComponent("Enter an amount for the adjustment.")}`);
+    await db.jobAdjustment.create({
+      data: { jobId, name: str(fd, "name") ?? (fd.get("kind") === "fee" ? "Fee" : "Discount"), kind: fd.get("kind") === "fee" ? "fee" : "discount", mode, value: Math.round(raw * 100) },
+    });
+  }
+  revalidatePath(`/admin/jobs/${jobId}`);
+}
+
+export async function removeAdjustment(fd: FormData) {
+  await requireOwner();
+  const a = await db.jobAdjustment.delete({ where: { id: String(fd.get("id")) } });
+  if (a.couponId) await db.coupon.update({ where: { id: a.couponId }, data: { uses: { decrement: 1 } } }).catch(() => {});
+  revalidatePath(`/admin/jobs/${a.jobId}`);
+}
+
+export async function setJobTags(fd: FormData) {
+  await requireOwner();
+  const id = String(fd.get("id"));
+  await db.job.update({ where: { id }, data: { tags: { set: fd.getAll("tag").map((t) => ({ id: String(t) })) } } });
+  revalidatePath(`/admin/jobs/${id}`);
 }
 
 export async function setJobStatus(fd: FormData) {
@@ -143,6 +259,10 @@ export async function setJobStatus(fd: FormData) {
       completedAt: status === "COMPLETED" ? now : status === "SCHEDULED" || status === "QUOTE" ? null : undefined,
     },
   });
+  if (status === "COMPLETED") {
+    const j = await db.job.findUnique({ where: { id }, select: { customerId: true } });
+    if (j) await db.customer.update({ where: { id: j.customerId }, data: { stage: "EXISTING" } });
+  }
   revalidatePath("/admin", "layout");
 }
 
@@ -248,6 +368,60 @@ export async function saveService(fd: FormData) {
   redirect("/admin/services");
 }
 
+/** Info card on a service page. New services send you to their page after saving. */
+export async function saveServiceInfo(fd: FormData) {
+  await requireOwner();
+  const id = str(fd, "id");
+  const large = str(fd, "priceLarge");
+  const data = {
+    name: str(fd, "name") ?? "Service",
+    description: str(fd, "description"),
+    categoryId: String(fd.get("categoryId")),
+    priceStandard: toCents(fd.get("priceStandard")),
+    priceLarge: large ? toCents(large) : null,
+    durationMins: Number(fd.get("durationMins")) || 0,
+    commissionRate: Math.max(0, Math.min(100, Number(fd.get("commissionRate")) || 0)),
+    jobType: fd.get("jobType") === "shop" ? "shop" : "field",
+    isPackage: fd.get("isPackage") === "on",
+    bookable: fd.get("bookable") === "on",
+    showPhoto: fd.get("showPhoto") === "on",
+    active: fd.get("active") === "on",
+    tags: { set: fd.getAll("tag").map((t) => ({ id: String(t) })) },
+  };
+  revalidatePath("/admin/services", "layout");
+  revalidatePath("/book");
+  if (id) { await db.service.update({ where: { id }, data }); return; }
+  const last = await db.service.aggregate({ where: { categoryId: data.categoryId }, _max: { sort: true } });
+  const created = await db.service.create({ data: { ...data, tags: { connect: data.tags.set }, sort: (last._max.sort ?? 0) + 1 } });
+  return { go: `/admin/services/${created.id}` };
+}
+
+export async function toggleServiceFlag(fd: FormData) {
+  await requireOwner();
+  const id = String(fd.get("id"));
+  const flag = String(fd.get("flag"));
+  if (!["bookable", "active"].includes(flag)) return;
+  const s = await db.service.findUniqueOrThrow({ where: { id }, select: { bookable: true, active: true } });
+  await db.service.update({ where: { id }, data: { [flag]: !s[flag as "bookable" | "active"] } });
+  revalidatePath("/admin/services", "layout");
+  revalidatePath("/book");
+}
+
+export async function uploadServicePhoto(fd: FormData) {
+  await requireOwner();
+  const id = String(fd.get("id"));
+  if (fd.get("remove")) {
+    await db.service.update({ where: { id }, data: { photo: null, photoMime: null } });
+  } else {
+    const f = fd.get("photo");
+    if (f instanceof File && f.type.startsWith("image/") && f.size > 0 && f.size < 3_500_000) {
+      await db.service.update({ where: { id }, data: { photo: Buffer.from(await f.arrayBuffer()), photoMime: f.type } });
+    }
+  }
+  revalidatePath(`/admin/services/${id}`);
+  revalidatePath("/admin/services");
+}
+
 /* ---------- team ---------- */
 
 export async function saveUser(fd: FormData) {
@@ -267,6 +441,38 @@ export async function saveUser(fd: FormData) {
   else await db.user.create({ data: { ...data, passwordHash: await bcrypt.hash(password ?? crypto.randomUUID(), 10) } });
   revalidatePath("/admin/team");
   redirect("/admin/team");
+}
+
+export async function saveEmployee(fd: FormData) {
+  const me = await requireOwner();
+  const id = str(fd, "id");
+  const data = {
+    name: str(fd, "name") ?? "Team member",
+    email: (str(fd, "email") ?? "").toLowerCase(),
+    phone: str(fd, "phone"),
+    role: (fd.get("role") === "OWNER" ? "OWNER" : "WORKER") as "OWNER" | "WORKER",
+    payRate: Math.max(0, Math.min(100, Number(fd.get("payRate")) || 0)),
+    hourlyRate: toCents(fd.get("hourlyRate")),
+    color: str(fd, "color") ?? "#6EC1E4",
+    active: fd.get("active") === "on",
+    staffNotes: str(fd, "staffNotes"),
+  };
+  if (id === me.uid && (!data.active || data.role !== "OWNER")) return { error: "You can't disable yourself or remove your own admin access." };
+  const clash = await db.user.findFirst({ where: { email: data.email, ...(id ? { NOT: { id } } : {}) } });
+  if (clash) return { error: "Another employee already uses that email." };
+  revalidatePath("/admin/team", "layout");
+  if (id) { await db.user.update({ where: { id }, data }); return; }
+  const password = str(fd, "password");
+  if (!password || password.length < 6) return { error: "Pick a password with at least 6 characters." };
+  const u = await db.user.create({ data: { ...data, passwordHash: await bcrypt.hash(password, 10) } });
+  return { go: `/admin/team/${u.id}` };
+}
+
+export async function setEmployeePassword(fd: FormData) {
+  await requireOwner();
+  const password = str(fd, "password");
+  if (!password || password.length < 6) return { error: "Pick a password with at least 6 characters." };
+  await db.user.update({ where: { id: String(fd.get("id")) }, data: { passwordHash: await bcrypt.hash(password, 10) } });
 }
 
 /* ---------- settings ---------- */
@@ -299,6 +505,143 @@ export async function saveSettings(fd: FormData) {
     },
   });
   revalidatePath("/admin", "layout");
+}
+
+/* ---------- preferences (Urable's Preferences screens) ---------- */
+
+const PREF_STRINGS = [
+  "businessName", "phone", "email", "address", "website", "tagline", "primaryColor", "calDefaultView",
+  "msgScheduled", "reminder", "msgCompleted", "msgReview", "msgCanceled", "msgReady", "onMyWay", "invoice",
+  "quoteComment", "paymentComment", "tipPercents", "customMethods", "pdfMemo", "invoiceTerms",
+  "termsUrl", "privacyUrl", "reviewUrl", "facebookUrl", "instagramUrl", "youtubeUrl", "tiktokUrl", "yelpUrl", "googleUrl",
+  "defaultChecklist",
+] as const;
+const PREF_INTS = ["openHour", "closeHour", "slotMins", "bufferMins", "bookingDaysOut", "weekStartsOn"] as const;
+const PREF_BOOLS = [
+  "hideRevenue", "msgScheduledOn", "reminderOn", "msgCompletedOn", "msgReviewOn", "autoReceipt", "tipsOn",
+  "pdfHideAddress", "pdfHideCustomer", "pdfHidePricing", "pdfHideQty", "pdfHideDescription",
+] as const;
+
+/**
+ * Saves whichever preference fields the card sent. Switches list themselves in `_bools`
+ * (an unticked checkbox isn't submitted, so that's how we know to turn it off).
+ */
+export async function savePrefs(fd: FormData) {
+  await requireOwner();
+  const data: Record<string, unknown> = {};
+  for (const k of PREF_STRINGS) if (fd.has(k)) data[k] = String(fd.get(k) ?? "").trim();
+  for (const k of PREF_INTS) if (fd.has(k)) { const n = Number(fd.get(k)); if (Number.isFinite(n)) data[k] = Math.round(n); }
+  for (const k of String(fd.get("_bools") ?? "").split(",").filter(Boolean)) if ((PREF_BOOLS as readonly string[]).includes(k)) data[k] = fd.get(k) === "on";
+  if (fd.has("_openDays")) data.openDays = fd.getAll("openDays").map(String).join(",");
+  if (fd.has("depositType")) {
+    const t = String(fd.get("depositType"));
+    data.depositType = ["percent", "fixed"].includes(t) ? t : "none";
+    data.depositValue = t === "fixed" ? toCents(fd.get("depositValue")) : Math.max(0, Math.min(100, Number(fd.get("depositValue")) || 0));
+  }
+  if (typeof data.businessName === "string" && !data.businessName) data.businessName = "Quickwash";
+  if (typeof data.primaryColor === "string" && !/^#[0-9a-f]{6}$/i.test(data.primaryColor)) delete data.primaryColor;
+  if (typeof data.openHour === "number") data.openHour = Math.max(0, Math.min(23, data.openHour));
+  if (typeof data.closeHour === "number") data.closeHour = Math.max(1, Math.min(24, data.closeHour));
+  if (typeof data.tipPercents === "string") data.tipPercents = data.tipPercents.split(/[,\s]+/).map(Number).filter((n) => n > 0 && n < 100).join(",");
+  await db.settings.update({ where: { id: 1 }, data });
+  revalidatePath("/", "layout");
+}
+
+export async function uploadLogo(fd: FormData) {
+  await requireOwner();
+  if (fd.get("remove")) await db.settings.update({ where: { id: 1 }, data: { logo: null, logoMime: null } });
+  else {
+    const f = fd.get("logo");
+    if (f instanceof File && f.type.startsWith("image/") && f.size > 0 && f.size < 3_000_000)
+      await db.settings.update({ where: { id: 1 }, data: { logo: Buffer.from(await f.arrayBuffer()), logoMime: f.type } });
+  }
+  revalidatePath("/", "layout");
+}
+
+/* Tags */
+export async function saveTag(fd: FormData) {
+  await requireOwner();
+  const id = str(fd, "id");
+  const name = str(fd, "name");
+  if (!name) return;
+  const color = /^#[0-9a-f]{6}$/i.test(String(fd.get("color"))) ? String(fd.get("color")) : "#3a87de";
+  const clash = await db.tag.findFirst({ where: { name: { equals: name, mode: "insensitive" }, ...(id ? { NOT: { id } } : {}) } });
+  if (clash) return;
+  if (id) await db.tag.update({ where: { id }, data: { name, color } });
+  else await db.tag.create({ data: { name, color, sort: ((await db.tag.aggregate({ _max: { sort: true } }))._max.sort ?? 0) + 1 } });
+  revalidatePath("/admin", "layout");
+}
+export async function deleteTag(fd: FormData) {
+  await requireOwner();
+  await db.tag.delete({ where: { id: String(fd.get("id")) } });
+  revalidatePath("/admin", "layout");
+}
+
+/* Tax rates */
+export async function saveTaxRate(fd: FormData) {
+  await requireOwner();
+  const id = str(fd, "id");
+  const name = str(fd, "name") ?? "Sales tax";
+  const rate = Math.round(parseFloat(String(fd.get("rate") ?? "0").replace("%", "")) * 100) || 0;
+  const isDefault = fd.get("isDefault") === "on";
+  const active = fd.has("active") ? fd.get("active") === "on" : true;
+  if (isDefault) await db.taxRate.updateMany({ data: { isDefault: false } });
+  const r = id ? await db.taxRate.update({ where: { id }, data: { name, rate, isDefault, active } }) : await db.taxRate.create({ data: { name, rate, isDefault, active } });
+  const def = await db.taxRate.findFirst({ where: { isDefault: true, active: true } });
+  await db.settings.update({ where: { id: 1 }, data: { defaultTaxRate: def?.rate ?? 0 } });
+  void r;
+  revalidatePath("/admin", "layout");
+}
+export async function deleteTaxRate(fd: FormData) {
+  await requireOwner();
+  await db.taxRate.delete({ where: { id: String(fd.get("id")) } });
+  const def = await db.taxRate.findFirst({ where: { isDefault: true, active: true } });
+  await db.settings.update({ where: { id: 1 }, data: { defaultTaxRate: def?.rate ?? 0 } });
+  revalidatePath("/admin", "layout");
+}
+
+/* Saved fees/discounts */
+export async function saveFeeDiscount(fd: FormData) {
+  await requireOwner();
+  const id = str(fd, "id");
+  const mode = fd.get("mode") === "percent" ? "percent" : "fixed";
+  const raw = parseFloat(String(fd.get("value") ?? "").replace(/[$,%]/g, "")) || 0;
+  const data = { name: str(fd, "name") ?? "Discount", kind: fd.get("kind") === "fee" ? "fee" : "discount", mode, value: Math.round(raw * 100) };
+  if (id) await db.feeDiscount.update({ where: { id }, data });
+  else await db.feeDiscount.create({ data });
+  revalidatePath("/admin", "layout");
+}
+export async function deleteFeeDiscount(fd: FormData) {
+  await requireOwner();
+  await db.feeDiscount.delete({ where: { id: String(fd.get("id")) } });
+  revalidatePath("/admin", "layout");
+}
+
+/* Coupons */
+export async function saveCoupon(fd: FormData) {
+  await requireOwner();
+  const id = str(fd, "id");
+  const code = (str(fd, "code") ?? "").toUpperCase().replace(/\s+/g, "");
+  if (!code) return { error: "Give the coupon a code." };
+  const clash = await db.coupon.findFirst({ where: { code, ...(id ? { NOT: { id } } : {}) } });
+  if (clash) return { error: `There's already a coupon called ${code}.` };
+  const mode = fd.get("mode") === "percent" ? "percent" : "fixed";
+  const raw = parseFloat(String(fd.get("value") ?? "").replace(/[$,%]/g, "")) || 0;
+  if (!(raw > 0)) return { error: "Enter how much it takes off." };
+  const exp = str(fd, "expiresAt");
+  const data = {
+    code, name: str(fd, "name") ?? code, mode, value: Math.round(raw * 100), active: fd.get("active") === "on",
+    expiresAt: exp ? fromLocal(exp, 23 * 60 + 59) : null, maxUses: str(fd, "maxUses") ? Math.max(1, Number(fd.get("maxUses"))) : null,
+  };
+  if (id) await db.coupon.update({ where: { id }, data });
+  else await db.coupon.create({ data });
+  revalidatePath("/admin/coupons");
+  if (!id) return { go: "/admin/coupons" };
+}
+export async function deleteCoupon(fd: FormData) {
+  await requireOwner();
+  await db.coupon.delete({ where: { id: String(fd.get("id")) } });
+  revalidatePath("/admin/coupons");
 }
 
 /* ---------- categories & service order ---------- */
@@ -366,5 +709,5 @@ export async function duplicateService(fd: FormData) {
   void _id;
   const copy = await db.service.create({ data: { ...rest, name: `${s.name} (copy)`, sort: s.sort + 1 } });
   revalidatePath("/admin/services");
-  redirect(`/admin/services?edit=${copy.id}`);
+  redirect(`/admin/services/${copy.id}`);
 }

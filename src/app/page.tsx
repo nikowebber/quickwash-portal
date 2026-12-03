@@ -7,5 +7,5 @@ export const dynamic = "force-dynamic";
 export default async function Home() {
   const s = await getSession();
   if (!s && !(await db.user.count({ where: { role: "OWNER" } }))) redirect("/setup");
-  redirect(!s ? "/login" : s.role === "OWNER" ? "/admin" : "/worker");
+  redirect(!s ? "/login" : s.role === "OWNER" ? "/admin/calendar" : "/worker");
 }
