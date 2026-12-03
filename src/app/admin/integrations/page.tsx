@@ -10,7 +10,7 @@ const ERRORS: Record<string, string> = {
   not_configured: "Square keys aren't set up on the server yet (see the steps below).",
   state: "That sign-in link expired. Please try Connect Square again.",
   connect_failed: "Square didn't accept the connection. Please try again.",
-  bad_secret: "Square rejected the app secret. In your Square app (Production), open OAuth, copy the Application secret (starts with sq0csp-), paste it into SQUARE_APP_SECRET in Vercel, redeploy, then connect again.",
+  bad_secret: "Square said the app secret doesn't match your app (\"Not Authorized\"). The Application ID is fine, because Square's sign-in page opened. In Square, open your app, choose Production, open OAuth and copy the Application secret (it starts with sq0csp-). In Vercel, edit SQUARE_APP_SECRET, paste it, click Save and check the row now says \"Updated just now\". Then redeploy and connect again.",
   bad_keys: "One of the Square keys in Vercel looks wrong (details below).",
 };
 

@@ -12,16 +12,20 @@ import { db } from "./db";
 
 const API_VERSION = "2025-01-23";
 
+/** Env values pasted into Vercel sometimes carry spaces, line breaks or quotes; Square rejects those. */
+const clean = (v: string | undefined) => (v ?? "").trim().replace(/^["']+|["']+$/g, "").replace(/\s+/g, "");
+
 export function squareConfig() {
-  const env = process.env.SQUARE_ENV === "sandbox" ? "sandbox" : "production";
-  const appId = process.env.SQUARE_APP_ID ?? "";
-  const secret = process.env.SQUARE_APP_SECRET ?? "";
-  const secretVal = process.env.SQUARE_APP_SECRET ?? "";
-  // Catch copy/paste mix-ups before the owner hits Square's "Unable to find client" page.
+  const env = clean(process.env.SQUARE_ENV).toLowerCase() === "sandbox" ? "sandbox" : "production";
+  const appId = clean(process.env.SQUARE_APP_ID);
+  const secret = clean(process.env.SQUARE_APP_SECRET);
+  // Catch copy/paste mix-ups before Square rejects them.
   const keyProblem =
-    !appId || !secretVal ? null :
+    !appId || !secret ? null :
     env === "sandbox" && !appId.startsWith("sandbox-sq0idb-") ? "SQUARE_APP_ID should be the Sandbox Application ID (it starts with sandbox-sq0idb-)." :
     env === "production" && !appId.startsWith("sq0idp-") ? "SQUARE_APP_ID should be the Production Application ID from Credentials (it starts with sq0idp-)." :
+    env === "sandbox" && !secret.startsWith("sandbox-sq0csb-") ? "SQUARE_APP_SECRET should be the Sandbox Application secret from the OAuth page (it starts with sandbox-sq0csb-)." :
+    env === "production" && !secret.startsWith("sq0csp-") ? "SQUARE_APP_SECRET should be the Production Application secret from the OAuth page (it starts with sq0csp-). An access token (starting with EAAA) won't work here." :
     null;
   return {
     env,
@@ -29,7 +33,7 @@ export function squareConfig() {
     appId,
     configured: Boolean(appId && secret),
     secret,
-    webhookKey: process.env.SQUARE_WEBHOOK_SIGNATURE_KEY ?? "",
+    webhookKey: clean(process.env.SQUARE_WEBHOOK_SIGNATURE_KEY),
     // SQUARE_API_BASE is only for local testing against a mock server.
     base: process.env.SQUARE_API_BASE ?? (env === "sandbox" ? "https://connect.squareupsandbox.com" : "https://connect.squareup.com"),
     sdkUrl: env === "sandbox" ? "https://sandbox.web.squarecdn.com/v1/square.js" : "https://web.squarecdn.com/v1/square.js",
