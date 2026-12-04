@@ -3,7 +3,8 @@ import { addDays, format, startOfMonth } from "date-fns";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { fmtTime, fromLocal, localDay, money, toLocal } from "@/lib/format";
-import { jobInclude, jobTotals } from "@/lib/jobs";
+import { jobInclude } from "@/lib/jobs";
+import { balance } from "@/lib/payouts";
 import { Logo } from "@/components/Logo";
 import { logout } from "../login/actions";
 import { pushConfig } from "@/lib/push";
@@ -17,15 +18,13 @@ export default async function WorkerHome() {
   const today = localDay();
   const dayStart = fromLocal(today, 0);
   const mine = { assignments: { some: { userId: s.uid } } };
-  const [todays, upcoming, monthDone] = await Promise.all([
+  const [todays, upcoming, monthDone, bal] = await Promise.all([
     db.job.findMany({ where: { ...mine, scheduledAt: { gte: dayStart, lt: fromLocal(today, 1440) }, status: { not: "CANCELED" } }, include: jobInclude, orderBy: { scheduledAt: "asc" } }),
     db.job.findMany({ where: { ...mine, scheduledAt: { gte: fromLocal(today, 1440), lt: addDays(dayStart, 14) }, status: "SCHEDULED" }, include: jobInclude, orderBy: { scheduledAt: "asc" } }),
-    db.job.findMany({ where: { ...mine, status: "COMPLETED", completedAt: { gte: startOfMonth(dayStart) } }, include: jobInclude }),
+    db.job.count({ where: { ...mine, status: "COMPLETED", completedAt: { gte: startOfMonth(dayStart) } } }),
+    balance(s.uid),
   ]);
-  const earned = monthDone.reduce((sum, j) => {
-    const t = jobTotals(j);
-    return sum + Math.round((t.subtotal * me.payRate) / 100 / j.assignments.length) + Math.round(t.tips / j.assignments.length);
-  }, 0);
+  const earned = bal.list.filter((e) => e.counted && e.paidAt >= startOfMonth(dayStart)).reduce((sum, e) => sum + e.share.total, 0);
   const next14 = Array.from({ length: 7 }, (_, i) => addDays(new Date(today + "T12:00:00"), i));
 
   return (
@@ -43,10 +42,12 @@ export default async function WorkerHome() {
 
       <PushBanner publicKey={pushConfig().publicKey} />
 
-      <div className="grid grid-cols-2 gap-3">
+      <Link href="/worker/earnings" className="grid grid-cols-3 gap-2">
+        <Tile label="Owed to you" value={money(bal.owed)} />
         <Tile label="This month" value={money(earned)} />
-        <Tile label="Jobs done" value={String(monthDone.length)} />
-      </div>
+        <Tile label="Jobs done" value={String(monthDone)} />
+      </Link>
+      <Link href="/worker/earnings" className="mt-2 block text-right text-sm font-medium text-ink underline underline-offset-4">My earnings →</Link>
 
       <h2 className="mb-2 mt-6 text-xs font-medium text-muted">Next 7 days</h2>
       <div className="grid grid-cols-7 gap-1.5">
@@ -82,9 +83,9 @@ export default async function WorkerHome() {
 
 function Tile({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-[#eaeaea] bg-white p-4">
+    <div className="rounded-lg border border-[#eaeaea] bg-white p-3">
       <div className="text-xs font-medium text-muted">{label}</div>
-      <div className={`text-2xl font-semibold tracking-tight`}>{value}</div>
+      <div className="text-xl font-semibold tracking-tight">{value}</div>
     </div>
   );
 }

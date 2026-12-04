@@ -20,6 +20,7 @@ const GROUPS: { title?: string; items: Item[] }[] = [
       { href: "/admin/jobs?status=QUOTE", label: "Quotes", icon: "quotes", match: quotesMatch },
       { href: "/admin/customers", label: "Customers", icon: "customers" },
       { href: "/admin/payments", label: "Payments", icon: "money" },
+      { href: "/admin/payouts", label: "Payouts", icon: "percent" },
     ],
   },
   {

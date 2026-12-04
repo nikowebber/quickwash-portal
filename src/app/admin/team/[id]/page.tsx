@@ -31,7 +31,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
               <InfoRow label="Phone Number">{u.phone}</InfoRow>
               <InfoRow label="Email (login)">{u.email}</InfoRow>
               <InfoRow label="Hourly Rate">{u.hourlyRate ? `${money(u.hourlyRate)}/hr` : ""}</InfoRow>
-              <InfoRow label="Commission Rate">{u.payRate ? `${u.payRate}% of each job` : ""}</InfoRow>
+              <InfoRow label="Default Commission">{u.payRate ? `${u.payRate}% of each job` : ""}</InfoRow>
               <InfoRow label="Role">{u.role === "OWNER" ? "Admin (full access)" : "Crew (crew app: their own jobs only)"}</InfoRow>
               <div className="flex items-center justify-between border-b border-slate-100 py-2.5"><span className="text-[15px]">Calendar color</span><span className="h-6 w-6 rounded-full" style={{ background: u.color }} /></div>
               <FlagRow label="Enabled (can log in)" on={u.active} />
@@ -52,7 +52,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
               )}
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Hourly Rate ($)"><input name="hourlyRate" inputMode="decimal" defaultValue={u?.hourlyRate ? (u.hourlyRate / 100).toFixed(2) : ""} /></Field>
-                <Field label="Commission Rate (%)"><input name="payRate" type="number" min={0} max={100} defaultValue={u?.payRate ?? 0} /></Field>
+                <Field label="Default Commission (%)"><input name="payRate" type="number" min={0} max={100} defaultValue={u?.payRate ?? 0} /></Field>
               </div>
               <Field label="Role"><select name="role" defaultValue={u?.role ?? "WORKER"}><option value="WORKER">Crew</option><option value="OWNER">Admin</option></select></Field>
               <Field label="Calendar color"><input name="color" type="color" defaultValue={u?.color ?? "#6EC1E4"} className="h-12 !p-1" /></Field>
