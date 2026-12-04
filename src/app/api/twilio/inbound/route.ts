@@ -5,7 +5,7 @@ import { onTextReceived } from "@/lib/notify";
 import { toE164, verifyTwilio, webhookUrl } from "@/lib/sms";
 
 const STOP = ["stop", "stopall", "unsubscribe", "cancel", "end", "quit", "revoke", "optout"];
-const START = ["start", "unstop", "yes"];
+const START = ["start", "unstop"];
 
 const twiml = () => new NextResponse("<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response></Response>", { headers: { "Content-Type": "text/xml" } });
 
@@ -25,8 +25,9 @@ export async function POST(req: NextRequest) {
   if (sid && (await db.textMessage.findUnique({ where: { twilioSid: sid } }))) return twiml(); // Twilio retry
 
   const word = body.toLowerCase().replace(/[^a-z]/g, "");
-  if (customer && STOP.includes(word)) await db.customer.update({ where: { id: customer.id }, data: { remindersOn: false } });
-  if (customer && START.includes(word)) await db.customer.update({ where: { id: customer.id }, data: { remindersOn: true } });
+  // Twilio itself blocks texts after STOP and sends the STOP/START/HELP auto-replies; we mirror the opt-in on the customer.
+  if (customer && STOP.includes(word)) await db.customer.update({ where: { id: customer.id }, data: { smsConsent: false, smsConsentAt: new Date(), smsConsentSource: "texted STOP" } });
+  if (customer && START.includes(word)) await db.customer.update({ where: { id: customer.id }, data: { smsConsent: true, smsConsentAt: new Date(), smsConsentSource: "texted START" } });
 
   const lastJob = customer ? await db.textMessage.findFirst({ where: { customerId: customer.id, direction: "out", jobId: { not: null } }, orderBy: { createdAt: "desc" } }) : null;
   const m = await db.textMessage.create({

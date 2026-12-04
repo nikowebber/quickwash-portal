@@ -30,7 +30,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
     db.tag.findMany({ orderBy: [{ sort: "asc" }, { name: "asc" }] }),
     db.textMessage.findMany({ where: { customerId: id }, orderBy: { createdAt: "desc" }, take: 50 }),
   ]);
-  const live = textsLive() && Boolean(c?.phone);
+  const live = textsLive() && Boolean(c?.phone) && Boolean(c?.smsConsent);
   if (!c) notFound();
   const payments = c.jobs.flatMap((j) => j.payments.map((p) => ({ ...p, jobNumber: j.number, jobId: j.id }))).sort((a, b) => +b.paidAt - +a.paidAt);
   const spent = payments.filter(isSettled).reduce((s, p) => s + p.amount - p.refunded, 0);
@@ -83,6 +83,8 @@ export default async function CustomerPage({ params, searchParams }: { params: P
                   <div className="border-b border-slate-100 py-2.5"><div className="mb-1 text-[13px] text-muted">Tags</div>{c.tags.length ? <TagBadges tags={c.tags} /> : <span className="text-muted">None</span>}</div>
                   <FlagRow label="Tax exempt" on={c.taxExempt} />
                   <FlagRow label="Receive automated reminders" on={c.remindersOn} />
+                  <FlagRow label="Agreed to texts" on={c.smsConsent} />
+                  {c.smsConsentAt && <p className="-mt-1 pb-2 text-xs text-muted">{c.smsConsent ? "Agreed" : "Opted out"} {fmtDate(c.smsConsentAt, "M/d/yy")}{c.smsConsentSource ? ` (${c.smsConsentSource})` : ""}</p>}
                   <FlagRow label="Receive exclusive offers and news" on={c.offersOn} />
                   <FlagRow label="Receive rate/review requests" on={c.reviewsOn} />
                 </>
@@ -111,6 +113,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
                   </div>
                   <Toggle name="taxExempt" label="Tax exempt" defaultChecked={c.taxExempt} />
                   <Toggle name="remindersOn" label="Receive automated reminders" defaultChecked={c.remindersOn} />
+                  <Toggle name="smsConsent" label="Agreed to texts" hint="Only turn on if the customer said yes to appointment texts (e.g. on the phone)." defaultChecked={c.smsConsent} />
                   <Toggle name="offersOn" label="Receive exclusive offers and news" defaultChecked={c.offersOn} />
                   <Toggle name="reviewsOn" label="Receive rate/review requests" defaultChecked={c.reviewsOn} />
                 </>

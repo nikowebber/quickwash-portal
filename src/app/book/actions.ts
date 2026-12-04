@@ -33,6 +33,7 @@ const Booking = z.object({
   color: z.string().trim().max(30).optional(),
   notes: z.string().trim().max(1000).optional(),
   website: z.string().max(0).optional(), // honeypot
+  smsConsent: z.boolean().optional(),
 });
 
 export type BookingInput = z.infer<typeof Booking>;
@@ -52,6 +53,8 @@ export async function submitBooking(input: BookingInput): Promise<{ ok: true; nu
   const customer = existing
     ? await db.customer.update({ where: { id: existing.id }, data: { email: existing.email ?? (b.email || null), address: existing.address ?? b.address } })
     : await db.customer.create({ data: { name: b.name, phone: b.phone, email: b.email || null, address: b.address, source: "Online booking" } });
+  // Record the text opt-in (never take one away here: unticking just means "no change").
+  if (b.smsConsent) await db.customer.update({ where: { id: customer.id }, data: { smsConsent: true, smsConsentAt: new Date(), smsConsentSource: "online booking" } });
   const vehicle = await db.vehicle.create({ data: { customerId: customer.id, year: b.year || null, make: b.make, model: b.model ?? "", color: b.color || null, size: b.size } });
   const large = b.size === "LARGE";
   const st = await getSettings();

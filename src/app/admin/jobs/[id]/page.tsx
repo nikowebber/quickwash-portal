@@ -64,7 +64,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
   const origin = `https://${h.get("host")}`;
   const ctx = { businessName: settings.businessName, customerName: c.name, scheduledAt: job.scheduledAt, total: money(t.due || t.total), link: `${origin}/i/${job.id}`, review: settings.reviewUrl };
   const tpl = templates(settings);
-  const live = textsLive() && Boolean(c.phone);
+  const live = textsLive() && Boolean(c.phone) && c.smsConsent;
   const sentTexts = await db.textMessage.findMany({ where: { jobId: job.id, direction: "out" }, orderBy: { createdAt: "desc" }, take: 20 });
   const lastSent = (kind: string) => sentTexts.find((m) => m.kind === kind && m.status !== "failed");
   const base = `/admin/jobs/${job.id}`;
@@ -346,6 +346,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                     );
                   })}
                   {!c.remindersOn && <p className="border-t border-slate-100 px-4 py-2 text-xs text-muted">This customer opted out of automated reminders.</p>}
+                  {textsLive() && !c.smsConsent && <p className="border-t border-slate-100 px-4 py-2 text-xs text-muted">This customer hasn&apos;t agreed to texts from the business number, so these open your phone&apos;s Messages app. Turn on &quot;Agreed to texts&quot; on their profile once they say yes.</p>}
                 </section>
               )}
 

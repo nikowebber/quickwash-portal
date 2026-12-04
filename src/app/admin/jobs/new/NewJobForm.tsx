@@ -57,6 +57,7 @@ export function NewJobForm({ customers, services, workers, initialCustomer }: { 
               <input name="newPhone" className="input" placeholder="Phone" />
               <input name="newEmail" type="email" className="input" placeholder="Email" />
               <input name="newAddress" className="input" placeholder="Address" />
+              <label className="flex items-center gap-2 text-sm text-slate-600 sm:col-span-2"><input type="checkbox" name="newSmsConsent" className="h-4 w-4" /> Customer agreed to get appointment texts</label>
             </div>
           </>
         )}

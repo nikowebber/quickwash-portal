@@ -37,7 +37,8 @@ export async function saveCustomer(fd: FormData) {
     name: str(fd, "name") ?? "Unnamed", email: str(fd, "email"), phone: str(fd, "phone"),
     address: str(fd, "address"), city: str(fd, "city"), notes: str(fd, "notes"), source: str(fd, "source"),
   };
-  const c = id ? await db.customer.update({ where: { id }, data }) : await db.customer.create({ data });
+  const consent = !id && fd.get("smsConsent") === "on" ? { smsConsent: true, smsConsentAt: new Date(), smsConsentSource: "staff" } : {};
+  const c = id ? await db.customer.update({ where: { id }, data }) : await db.customer.create({ data: { ...data, ...consent } });
   revalidatePath("/admin/customers");
   redirect(`/admin/customers/${c.id}`);
 }
@@ -49,9 +50,12 @@ export async function saveCustomerInfo(fd: FormData) {
   if (fd.get("notesOnly")) {
     await db.customer.update({ where: { id }, data: { notes: str(fd, "notes") } });
   } else {
+    const before = await db.customer.findUniqueOrThrow({ where: { id }, select: { smsConsent: true } });
+    const consent = fd.get("smsConsent") === "on";
     await db.customer.update({
       where: { id },
       data: {
+        ...(consent !== before.smsConsent ? { smsConsent: consent, smsConsentAt: new Date(), smsConsentSource: consent ? "staff" : "staff turned off" } : {}),
         name: str(fd, "name") ?? "Unnamed", email: str(fd, "email"), phone: str(fd, "phone"), address: str(fd, "address"),
         source: str(fd, "source"), kind: fd.get("kind") === "business" ? "business" : "person", company: str(fd, "company"),
         creditBalance: toCents(fd.get("creditBalance")),
@@ -107,7 +111,10 @@ export async function createJob(fd: FormData) {
   let customerId = str(fd, "customerId");
   if (!customerId) {
     const c = await db.customer.create({
-      data: { name: str(fd, "newName") ?? "New customer", phone: str(fd, "newPhone"), email: str(fd, "newEmail"), address: str(fd, "newAddress") },
+      data: {
+        name: str(fd, "newName") ?? "New customer", phone: str(fd, "newPhone"), email: str(fd, "newEmail"), address: str(fd, "newAddress"),
+        ...(fd.get("newSmsConsent") === "on" ? { smsConsent: true, smsConsentAt: new Date(), smsConsentSource: "staff" } : {}),
+      },
     });
     customerId = c.id;
   }

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState, useTransition } from "react";
+import { SMS_CONSENT_TEXT, SMS_TERMS_PATH } from "@/lib/consent";
 import { addDays, format } from "date-fns";
 import { moneyShort as money } from "@/lib/format";
 import { minsLabel } from "@/lib/time";
@@ -7,7 +8,7 @@ import { getSlots, submitBooking } from "./actions";
 
 type Svc = { id: string; name: string; description: string | null; priceStandard: number; priceLarge: number | null; isPackage: boolean; durationMins: number };
 
-export function BookingFlow({ services, today, daysOut, openDays, phone }: { services: Svc[]; today: string; daysOut: number; openDays: number[]; phone: string }) {
+export function BookingFlow({ services, today, daysOut, openDays, phone, business = "Quickwash" }: { services: Svc[]; today: string; daysOut: number; openDays: number[]; phone: string; business?: string }) {
   const packages = services.filter((s) => s.isPackage);
   const addons = services.filter((s) => !s.isPackage);
   const [pkg, setPkg] = useState<string>("");
@@ -55,7 +56,7 @@ export function BookingFlow({ services, today, daysOut, openDays, phone }: { ser
         name: String(fd.get("name")), phone: String(fd.get("phone")), email: String(fd.get("email") ?? ""),
         address: String(fd.get("address")), year: String(fd.get("year") ?? ""), make: String(fd.get("make")),
         model: String(fd.get("model") ?? ""), color: String(fd.get("color") ?? ""), notes: String(fd.get("notes") ?? ""),
-        website: String(fd.get("website") ?? ""),
+        website: String(fd.get("website") ?? ""), smsConsent: fd.get("smsConsent") === "on",
       });
       if (r.ok) setDone(r.number);
       else setError(r.error);
@@ -144,6 +145,10 @@ export function BookingFlow({ services, today, daysOut, openDays, phone }: { ser
             </div>
             <textarea name="notes" rows={2} placeholder="Anything we should know? Gate code, pet hair, water access…" className="input sm:col-span-2" />
             <input name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
+            <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 p-3 text-sm text-slate-600 sm:col-span-2">
+              <input type="checkbox" name="smsConsent" className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{SMS_CONSENT_TEXT(business)} <a href={SMS_TERMS_PATH} target="_blank" className="underline">SMS Terms &amp; Privacy</a></span>
+            </label>
             <div className="flex items-center justify-between rounded-lg bg-slate-50 p-4 sm:col-span-2">
               <div>
                 <div className="text-sm text-slate-500">{format(new Date(date + "T12:00:00"), "EEE, MMM d")} · {minsLabel(minutes)}</div>
