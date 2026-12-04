@@ -3,9 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { format } from "date-fns";
 import { db } from "@/lib/db";
+import { getSession } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { fmtDate, fmtTime, money, toLocal } from "@/lib/format";
-import { adjustmentAmount, jobTotals, vehicleLabel } from "@/lib/jobs";
+import { adjustmentAmount, adjustmentLabel, jobTotals, vehicleLabel } from "@/lib/jobs";
+import { AdjustmentForm } from "@/components/AdjustmentForm";
 import { mapsHref, smsHref, telHref } from "@/lib/links";
 import { fill, templates } from "@/lib/messages";
 import { deletePhoto } from "@/lib/photos";
@@ -31,6 +33,7 @@ export const dynamic = "force-dynamic";
 
 export default async function JobPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; add?: string; pf?: string; sqerr?: string; sqok?: string; adjerr?: string }> }) {
   const { id } = await params;
+  const me = await getSession();
   const sp = await searchParams;
   const tab = sp.tab ?? "overview";
   const job = await db.job.findUnique({
@@ -205,7 +208,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                         {job.adjustments.map((a) => (
                           <div key={a.id} className="flex items-center justify-between gap-2">
                             <form action={removeAdjustment}><input type="hidden" name="id" value={a.id} /><button className="text-rose-500" aria-label={`Remove ${a.name}`}><Icon name="close" className="h-4 w-4" /></button></form>
-                            <span className="flex-1 text-right text-slate-600">{a.name}{a.mode === "percent" ? ` (${a.value / 100}%)` : ""}</span>
+                            <span className="flex-1 text-right text-slate-600">{adjustmentLabel(a)}</span>
                             <span className={adjustmentAmount(a, t.subtotal) < 0 ? "text-rose-600" : ""}>{adjustmentAmount(a, t.subtotal) < 0 ? "−" : "+"}{money(Math.abs(adjustmentAmount(a, t.subtotal)))}</span>
                           </div>
                         ))}
@@ -213,20 +216,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                         {sp.adjerr && <p className="rounded bg-rose-50 px-2 py-1 text-sm text-rose-700">{sp.adjerr}</p>}
                         <details key={`adj-${job.adjustments.length}-${sp.adjerr ?? ""}`} className="text-right" open={Boolean(sp.adjerr)}>
                           <summary className="btn-text cursor-pointer list-none justify-end"><Icon name="plus" className="h-4 w-4" /> Apply adjustment</summary>
-                          <form action={addAdjustment} className="mt-2 space-y-3 rounded bg-slate-50 p-3 text-left">
-                            <input type="hidden" name="jobId" value={job.id} />
-                            {presets.length > 0 && (
-                              <Field label="Saved fee/discount"><select name="presetId"><option value="">Custom…</option>{presets.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.kind === "fee" ? "+" : "−"}{p.mode === "percent" ? `${p.value / 100}%` : money(p.value)})</option>)}</select></Field>
-                            )}
-                            <Field label="Coupon code"><input name="coupon" placeholder="Optional" className="uppercase" /></Field>
-                            <div className="grid grid-cols-2 gap-2">
-                              <Field label="Name"><input name="name" placeholder="Custom" /></Field>
-                              <Field label="Amount"><input name="value" inputMode="decimal" placeholder="10" /></Field>
-                              <Field label="Type"><select name="kind"><option value="discount">Discount</option><option value="fee">Fee</option></select></Field>
-                              <Field label="In"><select name="mode"><option value="fixed">$</option><option value="percent">%</option></select></Field>
-                            </div>
-                            <button className="btn-primary w-full">Apply</button>
-                          </form>
+                          <AdjustmentForm action={addAdjustment} jobId={job.id} presets={presets} meId={me?.uid} people={[...workers].sort((x, y) => (x.role === "OWNER" ? -1 : y.role === "OWNER" ? 1 : x.name.localeCompare(y.name))).map((w) => ({ id: w.id, name: w.name }))} />
                         </details>
                         {(t.tax > 0 || job.taxRate > 0) && <Row label={`Tax (${job.taxRate / 100}%)${c.taxExempt ? " exempt" : ""}`} value={money(t.tax)} />}
                         <Row label="Total" value={money(t.total)} bold green />

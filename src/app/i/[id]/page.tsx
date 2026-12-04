@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { fmtDate, fmtTime, money } from "@/lib/format";
-import { adjustmentAmount, depositFor, jobTotals, vehicleLabel } from "@/lib/jobs";
+import { adjustmentAmount, adjustmentLabel, depositFor, jobTotals, vehicleLabel } from "@/lib/jobs";
 import { Logo } from "@/components/Logo";
 import { PrintButton } from "./PrintButton";
 
@@ -67,7 +67,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         </table>
         <div className="ml-auto mt-4 w-64 space-y-1 text-sm">
           <R l="Subtotal" v={money(t.subtotal)} />
-          {job.adjustments.map((a) => { const amt = adjustmentAmount(a, t.subtotal); return <R key={a.id} l={a.name} v={`${amt < 0 ? "−" : "+"}${money(Math.abs(amt))}`} />; })}
+          {job.adjustments.map((a) => { const amt = adjustmentAmount(a, t.subtotal); return <R key={a.id} l={adjustmentLabel(a)} v={`${amt < 0 ? "−" : "+"}${money(Math.abs(amt))}`} />; })}
           {job.discount > 0 && <R l="Discount" v={`−${money(job.discount)}`} />}
           {t.tax > 0 && <R l="Tax" v={money(t.tax)} />}
           <R l="Total" v={money(t.total)} b />
