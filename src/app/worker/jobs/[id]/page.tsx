@@ -40,64 +40,64 @@ export default async function WorkerJob({ params }: { params: Promise<{ id: stri
 
   return (
     <div className="mx-auto max-w-xl space-y-4 px-4 pb-28 pt-4">
-      <Link href="/worker" className="text-sm text-slate-400">← My jobs</Link>
+      <Link href="/worker" className="text-sm text-muted">← My jobs</Link>
       <div>
-        <div className="text-sm text-gold">{fmtDate(job.scheduledAt, "EEEE, MMM d")} · {fmtTime(job.scheduledAt)}</div>
-        <h1 className="font-display text-2xl font-bold">{c.name}</h1>
-        {vehicles.map((v) => <div key={v.id} className="text-slate-300">{vehicleLabel(v)}{v.size === "LARGE" ? " · Large SUV" : ""}</div>)}
+        <div className="text-sm text-muted">{fmtDate(job.scheduledAt, "EEEE, MMM d")} · {fmtTime(job.scheduledAt)}</div>
+        <h1 className="text-2xl font-semibold tracking-tight">{c.name}</h1>
+        {vehicles.map((v) => <div key={v.id} className="text-[#4d4d4d]">{vehicleLabel(v)}{v.size === "LARGE" ? " · Large SUV" : ""}</div>)}
       </div>
 
       {job.address && (
-        <a href={mapsHref(job.address)} target="_blank" className="block rounded-xl border border-white/10 bg-white/5 p-4">
-          <div className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">Address</div>
+        <a href={mapsHref(job.address)} target="_blank" className="block rounded-lg border border-[#eaeaea] bg-white p-4">
+          <div className="text-xs font-medium text-muted">Address</div>
           <div className="mt-1">{job.address}</div>
-          <div className="mt-1 text-sm text-sky">Open in Maps →</div>
+          <div className="mt-1 text-sm font-medium text-ink underline underline-offset-4">Open in Maps →</div>
         </a>
       )}
 
       <div className="grid grid-cols-3 gap-2">
-        <a href={telHref(c.phone)} className="rounded-xl border border-white/10 bg-white/5 py-3 text-center text-sm">Call</a>
-        <a href={smsHref(c.phone)} className="rounded-xl border border-white/10 bg-white/5 py-3 text-center text-sm">Text</a>
+        <a href={telHref(c.phone)} className="rounded-lg border border-[#eaeaea] bg-white py-3 text-center text-sm">Call</a>
+        <a href={smsHref(c.phone)} className="rounded-lg border border-[#eaeaea] bg-white py-3 text-center text-sm">Text</a>
         <OmwButton jobId={job.id} href={smsHref(c.phone, omwText)} />
       </div>
-      {job.onMyWayAt && <p className="-mt-2 text-xs text-slate-500">On-my-way sent {fmtTime(job.onMyWayAt)}</p>}
+      {job.onMyWayAt && <p className="-mt-2 text-xs text-[#8f8f8f]">On-my-way sent {fmtTime(job.onMyWayAt)}</p>}
 
-      <section className="rounded-xl border border-white/10 bg-white/5 p-4">
-        <div className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">Services</div>
+      <section className="rounded-lg border border-[#eaeaea] bg-white p-4">
+        <div className="text-xs font-medium text-muted">Services</div>
         <ul className="mt-2 space-y-2">
           {job.lineItems.map((li) => (
             <li key={li.id}>
               <div className="font-semibold">{li.name}{li.qty > 1 ? ` ×${li.qty}` : ""}</div>
-              {li.service?.description && <p className="text-sm text-slate-400">{li.service.description}</p>}
+              {li.service?.description && <p className="text-sm text-muted">{li.service.description}</p>}
             </li>
           ))}
         </ul>
-        <div className="mt-3 flex justify-between border-t border-white/10 pt-2 text-sm">
-          <span className="text-slate-400">Balance due</span>
-          <span className={t.due ? "font-semibold text-gold" : "text-emerald-300"}>{t.due ? money(t.due) : "Paid"}</span>
+        <div className="mt-3 flex justify-between border-t border-[#eaeaea] pt-2 text-sm">
+          <span className="text-muted">Balance due</span>
+          <span className={t.due ? "font-semibold text-ink" : "text-emerald-700"}>{t.due ? money(t.due) : "Paid"}</span>
         </div>
       </section>
 
       {(job.customerNotes || job.internalNotes) && (
-        <section className="rounded-xl border border-gold/30 bg-gold/10 p-4 text-sm">
-          {job.customerNotes && <p><span className="font-semibold text-gold">Customer: </span>{job.customerNotes}</p>}
-          {job.internalNotes && <p className="mt-1"><span className="font-semibold text-gold">Office: </span>{job.internalNotes}</p>}
+        <section className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm">
+          {job.customerNotes && <p><span className="font-semibold text-amber-800">Customer: </span>{job.customerNotes}</p>}
+          {job.internalNotes && <p className="mt-1"><span className="font-semibold text-amber-800">Office: </span>{job.internalNotes}</p>}
         </section>
       )}
 
-      <section className="rounded-xl border border-white/10 bg-white/5 p-4">
+      <section className="rounded-lg border border-[#eaeaea] bg-white p-4">
         <div className="flex items-center justify-between">
-          <div className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">Checklist</div>
-          <div className="text-xs text-gold">{pct}% done</div>
+          <div className="text-xs font-medium text-muted">Checklist</div>
+          <div className="text-xs text-muted">{pct}% done</div>
         </div>
-        <div className="mt-2 h-1.5 rounded bg-white/10"><div className="h-1.5 rounded bg-gold" style={{ width: `${pct}%` }} /></div>
+        <div className="mt-2 h-1.5 rounded-full bg-[#eaeaea]"><div className="h-1.5 rounded-full bg-ink" style={{ width: `${pct}%` }} /></div>
         <ul className="mt-3 space-y-1">
           {job.checklist.map((i) => (
             <li key={i.id}>
               <form action={toggleChecklist}>
                 <input type="hidden" name="id" value={i.id} />
-                <button className={`flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left ${i.done ? "text-slate-500 line-through" : ""}`}>
-                  <span className={`flex h-5 w-5 items-center justify-center rounded border ${i.done ? "border-gold bg-gold text-navy" : "border-white/30"}`}>{i.done ? "✓" : ""}</span>
+                <button className={`flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left ${i.done ? "text-[#8f8f8f] line-through" : ""}`}>
+                  <span className={`flex h-5 w-5 items-center justify-center rounded border ${i.done ? "border-ink bg-ink text-white" : "border-[#d4d4d4] bg-white"}`}>{i.done ? "✓" : ""}</span>
                   {i.label}
                 </button>
               </form>
@@ -106,38 +106,38 @@ export default async function WorkerJob({ params }: { params: Promise<{ id: stri
         </ul>
       </section>
 
-      <section className="rounded-xl border border-white/10 bg-white/5 p-4">
-        <div className="mb-3 text-[11px] font-semibold uppercase tracking-widest text-slate-400">Photos ({job.photos.length})</div>
-        <PhotoUploader jobId={job.id} dark />
+      <section className="rounded-lg border border-[#eaeaea] bg-white p-4">
+        <div className="mb-3 text-xs font-medium text-muted">Photos ({job.photos.length})</div>
+        <PhotoUploader jobId={job.id} />
         {job.photos.length > 0 && (
           <div className="mt-3 grid grid-cols-3 gap-2">
             {job.photos.map((p) => (
               <a key={p.id} href={`/api/photos/${p.id}`} target="_blank" className="relative">
                 <img src={`/api/photos/${p.id}`} alt={`${p.kind} photo`} className="aspect-square w-full rounded-lg object-cover" loading="lazy" />
-                <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1.5 text-[10px] uppercase">{p.kind}</span>
+                <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1.5 text-[10px] uppercase text-white">{p.kind}</span>
               </a>
             ))}
           </div>
         )}
       </section>
 
-      <section className="rounded-xl border border-white/10 bg-white/5 p-4">
-        <div className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">Notes</div>
+      <section className="rounded-lg border border-[#eaeaea] bg-white p-4">
+        <div className="text-xs font-medium text-muted">Notes</div>
         <form action={addNote} className="mt-2 flex gap-2">
           <input type="hidden" name="jobId" value={job.id} />
-          <input name="body" placeholder="Damage, upsell, anything the office should know" className="flex-1 rounded-lg border border-white/15 bg-transparent px-3 py-2 text-sm outline-none focus:border-gold" />
-          <button className="rounded-lg bg-white/10 px-3 text-sm">Add</button>
+          <input name="body" placeholder="Damage, upsell, anything the office should know" className="flex-1 rounded-md border border-[#eaeaea] bg-white px-3 py-2 text-base outline-none focus:border-[#a1a1a1] sm:text-sm" />
+          <button className="rounded-md bg-ink px-3 text-sm font-medium text-white">Add</button>
         </form>
         <ul className="mt-3 space-y-2 text-sm">
-          {job.notes.map((n) => <li key={n.id} className="text-slate-300"><span className="text-xs text-slate-500">{n.author?.name ?? "Team"} · {fmtTime(n.createdAt)} </span><br />{n.body}</li>)}
+          {job.notes.map((n) => <li key={n.id} className="text-[#4d4d4d]"><span className="text-xs text-[#8f8f8f]">{n.author?.name ?? "Team"} · {fmtTime(n.createdAt)} </span><br />{n.body}</li>)}
         </ul>
       </section>
 
       {job.status !== "COMPLETED" && job.status !== "CANCELED" && (
-        <form action={workerStatus} className="fixed inset-x-0 bottom-0 border-t border-white/10 bg-[#0a1124]/95 p-4 backdrop-blur">
+        <form action={workerStatus} className="fixed inset-x-0 bottom-0 pb-safe border-t border-[#eaeaea] bg-white/95 p-4 backdrop-blur">
           <input type="hidden" name="id" value={job.id} />
           <input type="hidden" name="step" value={job.status === "IN_PROGRESS" ? "complete" : "start"} />
-          <button className="mx-auto block w-full max-w-xl rounded-xl bg-gold py-4 font-display text-lg font-bold text-navy">
+          <button className="mx-auto block w-full max-w-xl rounded-lg bg-ink py-3.5 text-base font-semibold text-white">
             {job.status === "IN_PROGRESS" ? "Complete job" : "Start job"}
           </button>
         </form>
