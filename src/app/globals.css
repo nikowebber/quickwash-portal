@@ -61,3 +61,29 @@ html { -webkit-tap-highlight-color: transparent; }
 .switch:checked, .switch[aria-checked="true"] { background: var(--color-brand); }
 .switch:checked::after, .switch[aria-checked="true"]::after { transform: translateX(18px); }
 .switch:disabled { opacity: .6; cursor: default; }
+
+/* ---------- Monochrome admin theme: black, white and gray, thin borders, Geist ---------- */
+.theme-mono {
+  --font-sans: var(--font-geist), system-ui, sans-serif;
+  --font-display: var(--font-geist), system-ui, sans-serif;
+  --color-ink: #171717;
+  --color-canvas: #fafafa;
+  --color-muted: #6f6f6f;
+  --line: #eaeaea;
+  letter-spacing: -0.006em;
+}
+.theme-mono .card { border-radius: 8px; border-color: var(--line); box-shadow: none; }
+.theme-mono .page-title { font-weight: 600; letter-spacing: -0.03em; }
+.theme-mono .h-card { font-size: 14px; font-weight: 600; }
+.theme-mono .btn { border-radius: 6px; font-weight: 500; height: 36px; padding-inline: 14px; }
+.theme-mono .btn-primary { background: var(--color-ink); color: #fff; box-shadow: none; }
+.theme-mono .btn-primary:hover { background: #383838; }
+.theme-mono .btn-ghost { border-color: var(--line); box-shadow: none; }
+.theme-mono .btn-text { color: var(--color-ink); font-weight: 500; }
+.theme-mono .btn-text:hover { opacity: 1; text-decoration: underline; text-underline-offset: 3px; }
+.theme-mono .chip { border-radius: 999px; font-weight: 500; font-size: 12px; }
+.theme-mono .field > input, .theme-mono .field > select, .theme-mono .field > textarea { border-color: #e2e2e2; border-radius: 6px; }
+.theme-mono .field > input:focus, .theme-mono .field > select:focus, .theme-mono .field > textarea:focus { border-color: #a1a1a1; box-shadow: 0 0 0 3px rgba(0,0,0,.06); }
+.theme-mono .field:focus-within > span { color: var(--color-ink); }
+.theme-mono .switch:checked, .theme-mono .switch[aria-checked="true"] { background: var(--color-ink); }
+.theme-mono .divide-slate-100 > * + * { border-color: var(--line); }

@@ -1,8 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Montserrat, Roboto } from "next/font/google";
+import { Geist, Montserrat, Roboto } from "next/font/google";
 import "./globals.css";
 
 const montserrat = Montserrat({ variable: "--font-montserrat", subsets: ["latin"], weight: ["600", "700", "800"] });
+const geist = Geist({ variable: "--font-geist", subsets: ["latin"] });
 const roboto = Roboto({ variable: "--font-roboto", subsets: ["latin"], weight: ["400", "500", "700"] });
 
 export const metadata: Metadata = {
@@ -17,7 +18,7 @@ export const viewport: Viewport = { themeColor: "#3a87de", viewportFit: "cover",
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body className={`${montserrat.variable} ${roboto.variable} antialiased`}>{children}</body>
+      <body className={`${montserrat.variable} ${roboto.variable} ${geist.variable} antialiased`}>{children}</body>
     </html>
   );
 }

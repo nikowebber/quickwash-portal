@@ -31,12 +31,12 @@ export function EditCard({
       {editing ? (
         <>
           <button type="button" onClick={() => { if (!view) { router.back(); return; } setEditing(false); setError(""); }} className="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-muted hover:bg-slate-100 hover:text-ink">Cancel</button>
-          <button disabled={pending} className="hidden items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-60 sm:inline-flex">
+          <button disabled={pending} className="hidden items-center gap-1.5 rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-white hover:bg-[#383838] disabled:opacity-60 sm:inline-flex">
             {pending ? <span className="block h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" /> : <Icon name="check" className="h-4 w-4" />} Save
           </button>
         </>
       ) : (
-        <button type="button" onClick={() => setEditing(true)} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-brand hover:bg-brand/5" aria-label={`Edit ${typeof title === "string" ? title : ""}`}><Icon name="edit" className="h-4 w-4" /> Edit</button>
+        <button type="button" onClick={() => setEditing(true)} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-ink hover:bg-black/[0.05]" aria-label={`Edit ${typeof title === "string" ? title : ""}`}><Icon name="edit" className="h-4 w-4" /> Edit</button>
       )}
     </div>
   );
@@ -45,7 +45,7 @@ export function EditCard({
 
   return (
     <form
-      className={`card border-brand/40 ring-4 ring-brand/10 ${className}`}
+      className={`card border-[#a1a1a1] ring-4 ring-black/[0.04] ${className}`}
       onSubmit={(e) => {
         e.preventDefault();
         const fd = new FormData(e.currentTarget);

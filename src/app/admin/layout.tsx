@@ -8,7 +8,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   // Branding > Primary Color recolors the header and buttons.
   const brand = /^#[0-9a-f]{6}$/i.test(settings.primaryColor) ? settings.primaryColor : "#3a87de";
   return (
-    <div style={{ ["--color-brand" as string]: brand, ["--color-brand-700" as string]: `color-mix(in srgb, ${brand} 82%, black)` }}>
+    <div className="theme-mono min-h-dvh bg-canvas font-sans" style={{ ["--color-brand" as string]: brand, ["--color-brand-700" as string]: `color-mix(in srgb, ${brand} 82%, black)` }}>
       <AdminShell name={s.name} business={settings.businessName} logout={logout}>{children}</AdminShell>
     </div>
   );
