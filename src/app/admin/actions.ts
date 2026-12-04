@@ -8,6 +8,9 @@ import type { JobStatus, VehicleSize } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireOwner } from "@/lib/auth";
 import { fromLocal, toCents } from "@/lib/format";
+import { randomBytes } from "node:crypto";
+import { emailLive } from "@/lib/email";
+import { sendAccessLink } from "@/lib/loginLinks";
 import { onJobCreated, onScheduleChanged, onStatusChanged } from "@/lib/notify";
 
 const str = (fd: FormData, k: string) => {
@@ -448,8 +451,8 @@ export async function saveUser(fd: FormData) {
     color: str(fd, "color") ?? "#6EC1E4",
     active: fd.get("active") === "on",
   };
-  if (id) await db.user.update({ where: { id }, data: { ...data, ...(password ? { passwordHash: await bcrypt.hash(password, 10) } : {}) } });
-  else await db.user.create({ data: { ...data, passwordHash: await bcrypt.hash(password ?? crypto.randomUUID(), 10) } });
+  if (id) await db.user.update({ where: { id }, data: { ...data, ...(password ? { passwordHash: await bcrypt.hash(password, 10), passwordSetAt: new Date() } : {}) } });
+  else await db.user.create({ data: { ...data, passwordHash: await bcrypt.hash(password ?? crypto.randomUUID(), 10), passwordSetAt: password ? new Date() : null } });
   revalidatePath("/admin/team");
   redirect("/admin/team");
 }
@@ -473,17 +476,35 @@ export async function saveEmployee(fd: FormData) {
   if (clash) return { error: "Another employee already uses that email." };
   revalidatePath("/admin/team", "layout");
   if (id) { await db.user.update({ where: { id }, data }); return; }
+  // Password is optional: left blank, they get an invite link and create their own.
   const password = str(fd, "password");
-  if (!password || password.length < 6) return { error: "Pick a password with at least 6 characters." };
-  const u = await db.user.create({ data: { ...data, passwordHash: await bcrypt.hash(password, 10) } });
-  return { go: `/admin/team/${u.id}` };
+  if (password && password.length < 6) return { error: "Pick a password with at least 6 characters, or leave it blank to send an invite." };
+  const u = await db.user.create({
+    data: { ...data, passwordHash: await bcrypt.hash(password ?? randomBytes(32).toString("hex"), 10), passwordSetAt: password ? new Date() : null },
+  });
+  if (!password && data.active && emailLive()) {
+    const r = await sendAccessLink(u, me.name);
+    return { go: `/admin/team/${u.id}?invite=${r.emailed ? "sent" : "failed"}` };
+  }
+  return { go: `/admin/team/${u.id}${password ? "" : "?invite=new"}` };
+}
+
+/** Make a new invite link (or a reset link if they already have a password) and email it when email is set up. */
+export async function sendEmployeeLink(id: string) {
+  const me = await requireOwner();
+  const u = await db.user.findUnique({ where: { id } });
+  if (!u) return { error: "That employee no longer exists." };
+  if (!u.active) return { error: "Turn on \"Enabled (can log in)\" first." };
+  const r = await sendAccessLink(u, me.name);
+  revalidatePath(`/admin/team/${id}`);
+  return r;
 }
 
 export async function setEmployeePassword(fd: FormData) {
   await requireOwner();
   const password = str(fd, "password");
   if (!password || password.length < 6) return { error: "Pick a password with at least 6 characters." };
-  await db.user.update({ where: { id: String(fd.get("id")) }, data: { passwordHash: await bcrypt.hash(password, 10) } });
+  await db.user.update({ where: { id: String(fd.get("id")) }, data: { passwordHash: await bcrypt.hash(password, 10), passwordSetAt: new Date() } });
 }
 
 /* ---------- settings ---------- */

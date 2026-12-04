@@ -3,14 +3,19 @@ import { db } from "@/lib/db";
 import { money } from "@/lib/format";
 import { DetailHeader } from "@/components/DetailHeader";
 import { EditCard, Field, FlagRow, InfoRow, Toggle } from "@/components/EditCard";
+import { LoginAccessCard } from "@/components/LoginAccessCard";
+import { emailLive } from "@/lib/email";
+import { formatDistanceToNow } from "date-fns";
 import { saveEmployee, setEmployeePassword } from "../../actions";
 
 export const dynamic = "force-dynamic";
 
-export default async function EmployeePage({ params }: { params: Promise<{ id: string }> }) {
+export default async function EmployeePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ invite?: string }> }) {
   const { id } = await params;
+  const { invite } = await searchParams;
   const isNew = id === "new";
-  const u = isNew ? null : await db.user.findUnique({ where: { id } });
+  const u = isNew ? null : await db.user.findUnique({ where: { id }, include: { loginLinks: { orderBy: { createdAt: "desc" }, take: 1 } } });
+  const emailOn = emailLive();
   if (!isNew && !u) notFound();
   return (
     <div>
@@ -39,7 +44,12 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
               <Field label="Name"><input name="name" required defaultValue={u?.name} /></Field>
               <Field label="Phone Number"><input name="phone" type="tel" defaultValue={u?.phone ?? ""} /></Field>
               <Field label="Email (they log in with this)"><input name="email" type="email" required defaultValue={u?.email} /></Field>
-              {isNew && <Field label="Password (6+ characters)"><input name="password" type="password" minLength={6} required autoComplete="new-password" /></Field>}
+              {isNew && (
+                <div>
+                  <Field label="Password (optional)"><input name="password" type="password" minLength={6} autoComplete="new-password" /></Field>
+                  <p className="mt-1.5 text-xs text-muted">Leave blank and they&apos;ll create their own password from an invite link{emailOn ? " we email them" : " you send them"}.</p>
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Hourly Rate ($)"><input name="hourlyRate" inputMode="decimal" defaultValue={u?.hourlyRate ? (u.hourlyRate / 100).toFixed(2) : ""} /></Field>
                 <Field label="Commission Rate (%)"><input name="payRate" type="number" min={0} max={100} defaultValue={u?.payRate ?? 0} /></Field>
@@ -52,10 +62,22 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
           }
         />
         {u && (
+          <LoginAccessCard
+            userId={u.id}
+            name={u.name}
+            email={u.email}
+            pending={!u.passwordSetAt}
+            active={u.active}
+            emailOn={emailOn}
+            notice={invite}
+            lastLink={u.loginLinks[0] ? formatDistanceToNow(u.loginLinks[0].createdAt, { addSuffix: true }) : null}
+          />
+        )}
+        {u && (
           <EditCard
-            title="Password"
+            title="Set password yourself"
             action={setEmployeePassword}
-            view={<p className="text-[15px] text-muted">Tap the pencil to set a new password for {u.name.split(" ")[0]}.</p>}
+            view={<p className="text-[15px] text-muted">Optional. Tap Edit to type a password for {u.name.split(" ")[0]} instead of sending a link.</p>}
             form={<><input type="hidden" name="id" value={u.id} /><Field label="New password (6+ characters)"><input name="password" type="password" minLength={6} required autoComplete="new-password" /></Field></>}
           />
         )}
