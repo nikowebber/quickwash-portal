@@ -130,7 +130,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
             <div className="space-y-3">
               {/* Customer */}
               <section className="card">
-                <div className="flex items-center gap-2 px-4 pb-2 pt-4">
+                <div className="card-head flex items-center gap-2 px-4 py-2.5">
                   <h2 className="h-card flex-1">Customer</h2>
                   {c.phone && <TextAction live={live} href={smsHref(c.phone, fill(tpl.onMyWay, ctx))} jobId={job.id} tkey="onMyWay" body={fill(tpl.onMyWay, ctx)} to={c.name} className="btn-text"><Icon name="send" className="h-5 w-5" /> On my way</TextAction>}
                 </div>
@@ -147,7 +147,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                 {job.address && (
                   <div className="flex items-center gap-2 px-4 py-2.5">
                     <Icon name="pin" className="h-6 w-6 text-slate-500" />
-                    <div className="min-w-0 flex-1 pl-2"><div className="text-sm text-muted">{job.mobile ? "Service address" : "In shop"}</div><div className="text-[15px]">{job.address}</div></div>
+                    <div className="min-w-0 flex-1 pl-2"><div className="kv-label">{job.mobile ? "Service address" : "In shop"}</div><div className="kv-value">{job.address}</div></div>
                     <a href={mapsHref(job.address)} target="_blank" className="rounded-full p-2 text-brand hover:bg-brand/10" aria-label="Directions"><Icon name="pin" /></a>
                   </div>
                 )}
@@ -162,15 +162,15 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                   <>
                     {groups.map(([vid, v]) => (
                       <div key={vid}>
-                        <div className="flex items-center gap-2 border-y border-slate-100 bg-slate-50 px-4 py-2.5 text-[15px] font-medium">
+                        <div className="flex items-center gap-2 border-y border-[var(--line-strong)] bg-[#f4f4f5] px-4 py-2.5 text-[15px] font-semibold text-[#09090b]">
                           <Icon name="caret" className="h-4 w-4 text-brand" /> {v ? vehicleLabel(v) : "Other items"}
                           {v?.size === "LARGE" && <span className="chip bg-gold text-ink">Large SUV</span>}
                         </div>
-                        <div className="grid grid-cols-[1fr_36px_80px_80px] gap-2 border-b border-slate-100 px-4 py-2 text-xs text-muted"><span>Line Item</span><span className="text-center">Qty</span><span className="text-right">Unit Price</span><span className="text-right">Total</span></div>
+                        <div className="col-head grid grid-cols-[1fr_36px_80px_80px] gap-2 border-b border-slate-100 px-4 py-2"><span>Line Item</span><span className="text-center">Qty</span><span className="text-right">Unit Price</span><span className="text-right">Total</span></div>
                         {job.lineItems.filter((l) => (l.vehicleId ?? "none") === vid).map((li) => (
                           <div key={li.id} className="border-b border-slate-100 px-4 py-2.5">
                             <div className="grid grid-cols-[1fr_36px_80px_80px] items-start gap-2 text-[15px]">
-                              <span className="font-semibold leading-snug">{li.name}</span><span className="text-center">{li.qty}</span><span className="text-right">{money(li.unitPrice)}</span><span className="text-right">{money(li.qty * li.unitPrice)}</span>
+                              <span className={`font-semibold leading-snug ${li.unitPrice ? "text-[#09090b]" : "text-muted"}`}>{li.name}</span><span className="text-center text-[#52525b]">{li.qty}</span><span className="text-right tabular-nums text-[#52525b]">{money(li.unitPrice)}</span><span className="text-right font-semibold tabular-nums text-[#09090b]">{money(li.qty * li.unitPrice)}</span>
                             </div>
                             {li.service?.description && (
                               <details className="mt-1 text-sm text-slate-600">
@@ -264,10 +264,10 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                 view={
                   <>
                     <div className="mb-1 rounded-full bg-slate-50 px-3 py-1.5 text-center text-sm text-muted">{job.allDay ? "All day" : `Estimated duration (${dur(job.durationMins)})`}</div>
-                    <div className="flex gap-3 border-b border-slate-100 py-2.5 text-[15px]"><span className="w-12">Start</span><span>{job.scheduledAt ? `${fmtDate(job.scheduledAt, "M/d/yy")}, ${job.allDay ? "All day" : fmtTime(job.scheduledAt)}` : <span className="text-muted">Not scheduled</span>}</span></div>
-                    <div className="flex gap-3 border-b border-slate-100 py-2.5 text-[15px]"><span className="w-12">End</span><span>{end && !job.allDay ? `${fmtDate(end, "M/d/yy")}, ${fmtTime(end)}` : <span className="text-muted">—</span>}</span></div>
-                    {job.address && <div className="flex gap-3 border-b border-slate-100 py-2.5 text-[15px]"><span className="w-12">Where</span><span>{job.address}</span></div>}
-                    <div className="-mx-4 mt-2 bg-slate-50 px-4 py-1.5 text-sm text-muted">Assigned</div>
+                    <div className="flex items-baseline gap-3 border-b border-slate-100 py-2.5"><span className="kv-label w-14">Start</span><span className="kv-value">{job.scheduledAt ? `${fmtDate(job.scheduledAt, "M/d/yy")}, ${job.allDay ? "All day" : fmtTime(job.scheduledAt)}` : <span className="text-muted">Not scheduled</span>}</span></div>
+                    <div className="flex items-baseline gap-3 border-b border-slate-100 py-2.5"><span className="kv-label w-14">End</span><span className="kv-value">{end && !job.allDay ? `${fmtDate(end, "M/d/yy")}, ${fmtTime(end)}` : <span className="text-muted">—</span>}</span></div>
+                    {job.address && <div className="flex items-baseline gap-3 border-b border-slate-100 py-2.5"><span className="kv-label w-14">Where</span><span className="kv-value">{job.address}</span></div>}
+                    <div className="band -mx-4 mt-2 px-4 py-1.5">Assigned</div>
                     {job.assignments.length ? job.assignments.map((a) => (
                       <div key={a.userId} className="flex items-center gap-3 border-b border-slate-100 py-2.5 last:border-0">
                         <span className="flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold text-white" style={{ background: a.user.color }}>{a.user.name.slice(0, 1)}</span>{a.user.name}
@@ -439,8 +439,8 @@ const dur = (m: number) => `${Math.floor(m / 60) ? `${Math.floor(m / 60)} hour${
 
 function Row({ label, value, bold, green }: { label: string; value: string; bold?: boolean; green?: boolean }) {
   return (
-    <div className={`flex justify-between ${bold ? "font-bold" : ""}`}>
-      <span className={bold ? "text-ink" : "text-slate-600"}>{label}</span><span className={green ? "text-ok" : ""}>{value}</span>
+    <div className={`flex justify-between tabular-nums ${bold ? "font-bold text-[#09090b]" : ""} ${label === "Total" ? "border-t border-[var(--line-strong)] pt-1.5 text-[17px]" : ""}`}>
+      <span className={bold ? "" : "text-[#71717a]"}>{label}</span><span className={green ? "text-ok" : bold ? "" : "text-[#09090b]"}>{value}</span>
     </div>
   );
 }
