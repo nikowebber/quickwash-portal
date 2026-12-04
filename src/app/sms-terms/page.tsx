@@ -17,14 +17,14 @@ export default async function SmsTerms() {
         <p className="mt-1 text-sm text-slate-500">{b} appointment text messages</p>
 
         <h2 className="mt-8 font-semibold text-slate-900">What you&apos;ll get</h2>
-        <p className="mt-2">When you agree to texts (for example by ticking the box when you book at our booking page, or by telling us on the phone), {b} will text you about your appointments: booking confirmations, a reminder the day before, &quot;we&apos;re on our way&quot; notices, when your vehicle is done, invoice or payment links and, occasionally, a request to review your service. We may also reply to texts you send us. We don&apos;t send marketing texts.</p>
+        <p className="mt-2">When you agree to texts (by giving your mobile number when you book at our booking page, or by telling us on the phone), {b} will text you about your appointments: booking confirmations, a reminder the day before, &quot;we&apos;re on our way&quot; notices, when your vehicle is done, invoice or payment links and, occasionally, a request to review your service. We may also reply to texts you send us. We don&apos;t send marketing texts.</p>
 
         <h2 className="mt-6 font-semibold text-slate-900">How often</h2>
         <p className="mt-2">Message frequency varies with your appointments, usually 2 to 5 messages per appointment. Message and data rates may apply.</p>
 
         <h2 className="mt-6 font-semibold text-slate-900">How to stop or get help</h2>
         <p className="mt-2">Reply <b>STOP</b> at any time to stop receiving texts; we&apos;ll send one message confirming you&apos;re unsubscribed. Reply <b>START</b> to sign up again. Reply <b>HELP</b> for help, or contact us at {st.phone}{st.email ? <> or <a href={`mailto:${st.email}`} className="underline">{st.email}</a></> : null}.</p>
-        <p className="mt-2">Agreeing to texts is not required to book a service. Carriers are not liable for delayed or undelivered messages.</p>
+        <p className="mt-2">Texts aren&apos;t required to use our service: you can opt out at any time and we&apos;ll keep in touch by phone or email instead. Carriers are not liable for delayed or undelivered messages.</p>
 
         <h2 className="mt-6 font-semibold text-slate-900">Privacy</h2>
         <p className="mt-2">We use your mobile number only to text you about your service with {b}. <b>We do not sell, rent or share your mobile number or your text-message opt-in and consent with any third parties or affiliates for marketing or promotional purposes.</b> Text messaging originator opt-in data and consent are not shared with any third parties, except the service providers we use to deliver the messages (such as our SMS provider), who may only use them to send our texts.</p>
