@@ -85,5 +85,7 @@ html { -webkit-tap-highlight-color: transparent; }
 .theme-mono .field > input, .theme-mono .field > select, .theme-mono .field > textarea { border-color: #e2e2e2; border-radius: 6px; }
 .theme-mono .field > input:focus, .theme-mono .field > select:focus, .theme-mono .field > textarea:focus { border-color: #a1a1a1; box-shadow: 0 0 0 3px rgba(0,0,0,.06); }
 .theme-mono .field:focus-within > span { color: var(--color-ink); }
+.theme-mono .input { border-color: #e2e2e2; border-radius: 6px; }
+.theme-mono .input:focus { border-color: #a1a1a1; box-shadow: 0 0 0 3px rgba(0,0,0,.06); }
 .theme-mono .switch:checked, .theme-mono .switch[aria-checked="true"] { background: var(--color-ink); }
 .theme-mono .divide-slate-100 > * + * { border-color: var(--line); }
