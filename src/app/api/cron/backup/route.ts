@@ -1,0 +1,16 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { blobReady, saveBackup } from "@/lib/backupStore";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+/** Vercel Cron runs this every night (see vercel.json) to save a backup; the last 30 are kept. */
+export async function GET(req: NextRequest) {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+  if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== "production") return NextResponse.json({ skipped: "not production" });
+  if (!blobReady()) return NextResponse.json({ skipped: "no Blob store connected" });
+  return NextResponse.json(await saveBackup());
+}

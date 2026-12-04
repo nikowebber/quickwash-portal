@@ -42,6 +42,7 @@ const ADMIN: Group = {
     { href: "/admin/preferences", title: "Preferences" },
     ...PREF_SECTIONS.map((s) => ({ href: `/admin/preferences/${s.key}`, title: `Preferences: ${s.title}` })),
     { href: "/admin/integrations", title: "Integrations", note: "Square connection" },
+    { href: "/admin/backups", title: "Backups", note: "Download everything, daily backups" },
   ],
   examples: ["A job: /admin/jobs/…", "A customer: /admin/customers/…", "A service: /admin/services/…", "A team member: /admin/team/…"],
 };
