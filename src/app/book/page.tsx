@@ -32,7 +32,7 @@ export default async function BookPage() {
           phone={st.phone}
           business={st.businessName}
         />
-        <p className="mt-6 text-center text-xs text-slate-400"><a href="/sms-terms" className="underline">SMS Terms &amp; Privacy</a></p>
+        <p className="mt-6 flex justify-center gap-4 text-xs text-slate-400"><a href="/privacy" className="underline">Privacy Policy</a><a href="/terms" className="underline">Terms &amp; Conditions</a></p>
       </main>
     </div>
   );
