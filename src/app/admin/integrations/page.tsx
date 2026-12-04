@@ -8,6 +8,7 @@ import { TestTextForm } from "@/components/TestTextForm";
 import { pushConfig } from "@/lib/push";
 import { generateVAPIDKeys } from "web-push";
 import { smsConfig } from "@/lib/sms";
+import { emailConfig } from "@/lib/email";
 import { getSettings } from "@/lib/settings";
 import { db } from "@/lib/db";
 
@@ -42,6 +43,7 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
   const push = pushConfig();
   const newKeys = push.configured ? null : generateVAPIDKeys();
   const sms = smsConfig();
+  const mail = emailConfig();
   const settings = await getSettings();
   const [pushDevices, textsSent] = await Promise.all([
     db.pushSubscription.count(),
@@ -164,6 +166,35 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
               <li>Create a <b>Messaging Service</b>, add your number to it and link it to the campaign. Under its Integration settings, set incoming messages to go to {code(`${origin}/api/twilio/inbound`)}</li>
               <li>In Vercel add {code("TWILIO_ACCOUNT_SID")}, {code("TWILIO_AUTH_TOKEN")} and {code("TWILIO_MESSAGING_SERVICE_SID")} (starts with MG) for Production, then redeploy. {sms.configured ? done : null}</li>
               <li>For day-before reminders, also add {code("CRON_SECRET")} (any long random text). {process.env.CRON_SECRET ? done : null}</li>
+            </ol>
+          </details>
+        </div>
+      </section>
+
+      {/* Email (Resend) for employee invites and password resets */}
+      <section className="card overflow-hidden">
+        <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-black text-white"><Icon name="send" className="h-7 w-7" /></div>
+          <div className="flex-1">
+            <h2 className="text-lg font-semibold">Email (Resend)</h2>
+            <p className="text-sm text-slate-500">Emails new employees their invite link and sends &quot;Forgot password&quot; links. Free for up to 3,000 emails a month.</p>
+          </div>
+          {mail.configured ? <span className="chip shrink-0 bg-emerald-50 text-emerald-700">Connected</span> : <span className="chip shrink-0 bg-slate-200 text-slate-600">Needs setup</span>}
+        </div>
+        <div className="space-y-4 border-t border-slate-100 p-5 text-sm">
+          {mail.problem && <p className="rounded-md bg-rose-50 px-3 py-2 text-rose-700"><b>Check your email key in Vercel:</b> {mail.problem}</p>}
+          <p className="text-slate-600">
+            {mail.configured
+              ? <>Invites and reset links are emailed from {code(mail.from)}.</>
+              : <>Until this is set up, an employee&apos;s page shows a <b>Copy invite link</b> button so you can send the link yourself, and &quot;Forgot password&quot; tells people to ask you for a link.</>}
+          </p>
+          <details className="rounded-md border border-slate-100 p-3" open={!mail.configured}>
+            <summary className="cursor-pointer font-semibold text-ink">Setup steps</summary>
+            <ol className="mt-3 list-decimal space-y-3 pl-5 text-slate-600">
+              <li>Sign up free at <a className="text-brand underline" href="https://resend.com/signup" target="_blank">resend.com</a>.</li>
+              <li>Under <b>Domains</b>, add {code("quickwashct.com")} and copy the DNS records it shows into Hostinger (DNS / Nameservers for quickwashct.com). Wait for Resend to say <b>Verified</b>.</li>
+              <li>Under <b>API Keys</b>, create a key with &quot;Sending access&quot; (starts with re_).</li>
+              <li>In Vercel add {code("RESEND_API_KEY")} with that key for Production. Optional: {code("EMAIL_FROM")} to change the sender (default {code("Quickwash <team@quickwashct.com>")}). Then redeploy. {mail.configured ? done : null}</li>
             </ol>
           </details>
         </div>

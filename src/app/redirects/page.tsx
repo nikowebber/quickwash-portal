@@ -16,12 +16,17 @@ const PUBLIC: Group = {
   pages: [
     { href: "/book", title: "Book a wash", note: "Online booking form for customers" },
     { href: "/login", title: "Sign in", note: "Owner and crew login" },
+    { href: "/forgot-password", title: "Forgot password", note: "Emails a link to choose a new password" },
     { href: "/privacy", title: "Privacy Policy" },
     { href: "/terms", title: "Terms & Conditions" },
     { href: "/sms-terms", title: "SMS Terms" },
     { href: "/sms-opt-in", title: "SMS Opt-In", note: "How customers agree to texts (for Twilio review)" },
   ],
-  examples: ["Invoice links: /i/… (each customer gets their own link)"],
+  examples: [
+    "Invoice links: /i/… (each customer gets their own link)",
+    "Employee invite links: /invite/… (new employees create their password here)",
+    "Password reset links: /reset/…",
+  ],
 };
 
 const ADMIN: Group = {

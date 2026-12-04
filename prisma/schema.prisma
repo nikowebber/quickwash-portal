@@ -31,6 +31,8 @@ model User {
   email        String   @unique
   phone        String?
   passwordHash String
+  // When they last chose their own password (null = invited but hasn't set one yet)
+  passwordSetAt DateTime?
   role         Role     @default(WORKER)
   active       Boolean  @default(true)
   payRate      Int      @default(0) // percent of job subtotal paid to worker
@@ -41,12 +43,28 @@ model User {
   jobs         JobAssignment[]
   notes        JobNote[]
   pushSubs     PushSubscription[]
+  loginLinks   LoginLink[]
   // Which phone alerts this person gets (Preferences > Notifications)
   pushBookings Boolean  @default(true) // new online bookings
   pushSchedule Boolean  @default(true) // jobs assigned, moved or canceled
   pushPayments Boolean  @default(true) // payments received
   pushCrew     Boolean  @default(true) // crew on the way / started / finished
   pushTexts    Boolean  @default(true) // customer replied to a text
+}
+
+/// One-time link to set a password: an invite for a new employee, or a "forgot password" reset.
+/// Only a hash of the token is stored; the link itself is shown or emailed once.
+model LoginLink {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String    @default("invite") // invite | reset
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
 }
 
 /// A phone or computer that said yes to push alerts for a user.

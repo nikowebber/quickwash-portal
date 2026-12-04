@@ -17,6 +17,7 @@ async function main() {
       name: process.env.SEED_OWNER_NAME ?? "Owner",
       email: ownerEmail,
       passwordHash: await bcrypt.hash(ownerPassword, 10),
+      passwordSetAt: new Date(),
       role: "OWNER",
       color: "#EECC60",
     },
@@ -26,7 +27,7 @@ async function main() {
 
   if (process.env.SEED_DEMO === "1") {
     const worker = await db.user.create({
-      data: { name: "Demo Worker", email: "worker@example.com", passwordHash: await bcrypt.hash("changeme", 10), role: "WORKER", payRate: 40 },
+      data: { name: "Demo Worker", email: "worker@example.com", passwordHash: await bcrypt.hash("changeme", 10), passwordSetAt: new Date(), role: "WORKER", payRate: 40 },
     });
     const services = await db.service.findMany();
     const svc = (n: string) => services.find((s) => s.name === n)!;
