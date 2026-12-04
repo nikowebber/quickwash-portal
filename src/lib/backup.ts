@@ -43,10 +43,11 @@ async function allTables(includePhotos: boolean) {
 }
 
 export async function buildBackup({ includePhotos = false } = {}) {
-  const [customers, jobs, services] = await Promise.all([
+  const [customers, jobs, services, payouts] = await Promise.all([
     db.customer.findMany({ include: { vehicles: true, tags: true, jobs: { select: { id: true } } }, orderBy: { name: "asc" } }),
     db.job.findMany({ include: jobInclude, orderBy: { number: "asc" } }),
     db.service.findMany({ select: { name: true, priceStandard: true, priceLarge: true, durationMins: true, active: true, category: { select: { name: true } } }, orderBy: { name: "asc" } }),
+    db.payout.findMany({ include: { user: { select: { name: true } } }, orderBy: { paidAt: "asc" } }),
   ]);
   const tables = await allTables(includePhotos);
   const when = new Date();
@@ -90,6 +91,10 @@ export async function buildBackup({ includePhotos = false } = {}) {
         ["Job #", "Customer", "Date", "Method", "Title", "Amount", "Tip", "Refunded", "Status", "Card", "Comment", "Square payment id"],
         jobs.flatMap((j) => j.payments.map((p) => [j.number, j.customer.name, fmtDate(p.paidAt, "yyyy-MM-dd"), p.method, p.title, usd(p.amount), usd(p.tip), usd(p.refunded), p.status, p.cardLabel, p.note, p.squarePaymentId])),
       ),
+    },
+    {
+      name: "payouts.csv",
+      data: csv(["Date", "Employee", "Amount", "Method", "Note"], payouts.map((p) => [fmtDate(p.paidAt, "yyyy-MM-dd"), p.user.name, usd(p.amount), p.method, p.note])),
     },
     {
       name: "services.csv",

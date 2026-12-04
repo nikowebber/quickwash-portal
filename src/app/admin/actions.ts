@@ -12,6 +12,7 @@ import { randomBytes } from "node:crypto";
 import { emailLive } from "@/lib/email";
 import { sendAccessLink } from "@/lib/loginLinks";
 import { onJobCreated, onScheduleChanged, onStatusChanged } from "@/lib/notify";
+import { applyDefaultRates } from "@/lib/payouts";
 
 const str = (fd: FormData, k: string) => {
   const v = String(fd.get(k) ?? "").trim();
@@ -160,9 +161,11 @@ export async function createJob(fd: FormData) {
   const scheduledAt = parseWhen(fd);
   const assignees = fd.getAll("assignee").map(String);
 
+  const st = await getSettings();
   const job = await db.job.create({
     data: {
-      taxRate: (await getSettings()).defaultTaxRate,
+      taxRate: st.defaultTaxRate,
+      businessRate: st.businessCut,
       customerId,
       status: scheduledAt ? "SCHEDULED" : "QUOTE",
       scheduledAt,
@@ -176,6 +179,7 @@ export async function createJob(fd: FormData) {
       checklist: { create: await defaultChecklist() },
     },
   });
+  await applyDefaultRates(job.id);
   after(() => onJobCreated(job.id, me.uid));
   revalidatePath("/admin", "layout");
   redirect(`/admin/jobs/${job.id}`);
@@ -202,9 +206,12 @@ export async function updateJobSchedule(fd: FormData) {
       ...(completed ? { completedAt: fromLocal(completed.slice(0, 10), Number(completed.slice(11, 13)) * 60 + Number(completed.slice(14, 16))) } : {}),
     },
   });
-  await db.jobAssignment.deleteMany({ where: { jobId: id } });
-  const assignees = fd.getAll("assignee").map(String);
-  if (assignees.length) await db.jobAssignment.createMany({ data: assignees.map((userId) => ({ jobId: id, userId })) });
+  // Keep the rates of people who stay on the job; newcomers start at their default
+  const assignees = [...new Set(fd.getAll("assignee").map(String))];
+  await db.jobAssignment.deleteMany({ where: { jobId: id, userId: { notIn: assignees } } });
+  const fresh = assignees.filter((u) => !before.crew.includes(u));
+  if (fresh.length) await db.jobAssignment.createMany({ data: fresh.map((userId) => ({ jobId: id, userId })) });
+  await applyDefaultRates(id);
   after(() => onScheduleChanged(id, before, me.uid));
   revalidatePath("/admin", "layout");
 }
@@ -364,6 +371,64 @@ export async function updateDiscount(fd: FormData) {
     data: { discount: toCents(fd.get("discount")), taxRate: Math.round(parseFloat(String(fd.get("taxRate") || "0")) * 100) || 0 },
   });
   revalidatePath(`/admin/jobs/${id}`);
+}
+
+/* ---------- commissions & payouts ---------- */
+
+const pct = (v: FormDataEntryValue | null) => Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
+
+/** Payouts card on a job: Quickwash's cut and each person's commission rate for this job. */
+export async function saveJobPayouts(fd: FormData) {
+  await requireOwner();
+  const id = String(fd.get("id"));
+  const businessRate = pct(fd.get("businessRate"));
+  const job = await db.job.update({ where: { id }, data: { businessRate }, include: { assignments: { include: { user: true } } } });
+  for (const a of job.assignments) {
+    const v = fd.get(`rate_${a.userId}`);
+    if (v == null || String(v).trim() === "") {
+      await db.jobAssignment.update({ where: { jobId_userId: { jobId: id, userId: a.userId } }, data: { rateCustom: false } });
+      continue;
+    }
+    const rate = pct(v);
+    const def = job.assignments.length === 1 ? Math.max(0, 100 - businessRate) : a.user.payRate;
+    await db.jobAssignment.update({ where: { jobId_userId: { jobId: id, userId: a.userId } }, data: { rate, rateCustom: rate !== def } });
+  }
+  await applyDefaultRates(id);
+  revalidatePath("/admin", "layout");
+  revalidatePath("/worker", "layout");
+}
+
+export async function recordPayout(fd: FormData) {
+  const me = await requireOwner();
+  const userId = String(fd.get("userId"));
+  const amount = toCents(fd.get("amount"));
+  if (amount <= 0) return { error: "Enter an amount." };
+  const date = str(fd, "date");
+  await db.payout.create({
+    data: { userId, amount, method: str(fd, "method") ?? "cash", note: str(fd, "note"), paidAt: date ? fromLocal(date, 12 * 60) : new Date(), createdById: me.uid },
+  });
+  revalidatePath("/admin/payouts", "layout");
+  revalidatePath("/worker", "layout");
+}
+
+export async function deletePayout(fd: FormData) {
+  await requireOwner();
+  await db.payout.delete({ where: { id: String(fd.get("id")) } });
+  revalidatePath("/admin/payouts", "layout");
+  revalidatePath("/worker", "layout");
+}
+
+/** Payouts settings: Quickwash's cut on new jobs, and the date the running tally starts from. */
+export async function savePayoutSettings(fd: FormData) {
+  await requireOwner();
+  const start = str(fd, "payoutsStart");
+  await getSettings();
+  await db.settings.update({
+    where: { id: 1 },
+    data: { businessCut: pct(fd.get("businessCut")), ...(start ? { payoutsStart: fromLocal(start, 0) } : {}) },
+  });
+  revalidatePath("/admin", "layout");
+  revalidatePath("/worker", "layout");
 }
 
 export async function addPayment(fd: FormData) {

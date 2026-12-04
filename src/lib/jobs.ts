@@ -17,7 +17,7 @@ export function jobTotals(job: { lineItems: LineItem[]; payments: Payment[]; dis
   const settled = job.payments.filter(isSettled);
   const paid = settled.reduce((s, p) => s + p.amount - p.refunded, 0);
   const tips = settled.reduce((s, p) => s + p.tip, 0);
-  return { subtotal, tax, total, paid, tips, due: Math.max(0, total - paid) };
+  return { subtotal, afterDiscount, tax, total, paid, tips, due: Math.max(0, total - paid) };
 }
 
 export const jobInclude = {

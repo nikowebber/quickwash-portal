@@ -20,6 +20,7 @@ import { StatusStepper } from "@/components/StatusStepper";
 import { TagBadges } from "@/components/Tags";
 import { jobTitle } from "@/components/JobCard";
 import { PaymentsTab } from "./PaymentsTab";
+import { PayoutsCard } from "./PayoutsCard";
 import { TextAction } from "@/components/TextAction";
 import { textsLive } from "@/lib/sms";
 import type { TemplateKey } from "@/lib/messages";
@@ -300,6 +301,8 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                   </>
                 }
               />
+
+              <PayoutsCard job={job} />
 
               {/* Tags */}
               <EditCard
