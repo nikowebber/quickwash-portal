@@ -28,7 +28,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export default async function JobPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; add?: string; pf?: string; sqerr?: string; adjerr?: string }> }) {
+export default async function JobPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; add?: string; pf?: string; sqerr?: string; sqok?: string; adjerr?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
   const tab = sp.tab ?? "overview";
@@ -388,7 +388,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
       )}
 
       {tab === "payments" && (
-        <PaymentsTab job={job} t={t} add={sp.add} filter={sp.pf} err={sp.sqerr} invoiceTemplate={tpl.invoice} methods={settings.customMethods} ctx={{ businessName: settings.businessName, customerName: c.name }} />
+        <PaymentsTab job={job} t={t} add={sp.add} filter={sp.pf} err={sp.sqerr} ok={sp.sqok} invoiceTemplate={tpl.invoice} methods={settings.customMethods} ctx={{ businessName: settings.businessName, customerName: c.name }} />
       )}
 
       {tab === "photos" && (

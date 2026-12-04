@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireOwner } from "./auth";
 import { db } from "./db";
@@ -8,7 +9,9 @@ import { getSettings } from "./settings";
 import {
   SquareError, cancelInvoice, createPayment, ensureSquareCustomer, listLocations, paymentData,
   refundPayment, revokeAndForget, saveCardFromPayment, sendInvoice, syncPayment,
+  getSquarePayment, linkedPaymentData, squareConfig,
 } from "./square";
+import { posLinks, signPosState } from "./squarePos";
 
 const msg = (e: unknown) => (e instanceof SquareError || e instanceof Error ? e.message : "Something went wrong with Square.");
 const back = (jobId: string, err?: string) =>
@@ -125,6 +128,50 @@ export async function cancelSquareInvoice(fd: FormData) {
     revalidatePath(`/admin/jobs/${row.jobId}`);
   } catch (e) { err = msg(e); }
   back(row.jobId, err);
+}
+
+/** "Pay with Square > Square app": build the links that open the Square app with this amount filled in. */
+export async function squareAppLinks(input: { jobId: string; amount: number; title?: string }) {
+  await requireOwner();
+  try {
+    if (!(input.amount > 0)) return { error: "Enter an amount." };
+    const cfg = squareConfig();
+    if (!cfg.appId) return { error: "Square isn't set up yet." };
+    const job = await loadJob(input.jobId);
+    let customerId: string | undefined;
+    try { customerId = await ensureSquareCustomer(job.customer); } catch { /* the sale still works without the customer attached */ }
+    const h = await headers();
+    const origin = process.env.APP_URL?.replace(/\/$/, "") ?? `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
+    const title = input.title?.trim() || undefined;
+    const state = await signPosState({ jobId: job.id, title });
+    return {
+      ok: true as const,
+      ...posLinks({ appId: cfg.appId, callbackUrl: `${origin}/api/square/pos`, amount: input.amount, note: `${title ?? "Payment"} - Job ${job.number} (${job.customer.name})`, state, customerId }),
+    };
+  } catch (e) {
+    return { error: msg(e) };
+  }
+}
+
+/** "Link Square sale to job": attach a sale already taken in Square (app, reader, online) to this job. */
+export async function linkSquareSale(fd: FormData) {
+  await requireOwner();
+  const jobId = String(fd.get("jobId"));
+  let err: string | undefined;
+  try {
+    const ids = fd.getAll("paymentId").map(String).filter(Boolean);
+    if (!ids.length) throw new Error("Pick a Square sale to link.");
+    const title = String(fd.get("title") ?? "").trim() || null;
+    const note = String(fd.get("comment") ?? "").trim() || null;
+    for (const id of ids) {
+      const existing = await db.payment.findUnique({ where: { squarePaymentId: id } });
+      if (existing) throw new Error(existing.jobId === jobId ? "That sale is already on this job." : "That sale is already linked to another job.");
+      const p = await getSquarePayment(id);
+      await db.payment.create({ data: { jobId, method: "square_sale", title, note, ...linkedPaymentData(p) } });
+    }
+    revalidatePath(`/admin/jobs/${jobId}`);
+  } catch (e) { err = msg(e); }
+  back(jobId, err);
 }
 
 /* ---------- Integrations page ---------- */
