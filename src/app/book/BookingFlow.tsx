@@ -136,7 +136,7 @@ export function BookingFlow({ services, today, daysOut, openDays, phone, busines
             <input name="name" required placeholder="Full name *" className="input" autoComplete="name" />
             <div>
               <input name="phone" required type="tel" placeholder="Mobile phone *" className="input w-full" autoComplete="tel" />
-              <p className="mt-1 px-1 text-[11px] leading-snug text-slate-400">{SMS_CONSENT_TEXT(business)} <a href={SMS_TERMS_PATH} target="_blank" className="underline">SMS Terms &amp; Privacy</a></p>
+              <p className="mt-1 px-1 text-[11px] leading-snug text-slate-400">{SMS_CONSENT_TEXT(business)} <a href={SMS_TERMS_PATH} target="_blank" className="underline">Terms</a> · <a href="/privacy" target="_blank" className="underline">Privacy</a></p>
             </div>
             <input name="email" type="email" placeholder="Email" className="input sm:col-span-2" autoComplete="email" />
             <input name="address" required placeholder="Where should we come? (street, town) *" className="input sm:col-span-2" autoComplete="street-address" />
