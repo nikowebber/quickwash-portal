@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { fmtDate, fmtTime, money } from "@/lib/format";
 import { jobTotals, vehicleLabel } from "@/lib/jobs";
+import { jobSplit } from "@/lib/payouts";
 import { fill, templates } from "@/lib/messages";
 import { mapsHref, smsHref, telHref } from "@/lib/links";
 import { OmwButton } from "../../OmwButton";
@@ -33,6 +34,8 @@ export default async function WorkerJob({ params }: { params: Promise<{ id: stri
   if (!job || (s.role !== "OWNER" && !job.assignments.some((a) => a.userId === s.uid))) notFound();
   const settings = await getSettings();
   const t = jobTotals(job);
+  const split = jobSplit(job);
+  const myShare = split.shares.find((x) => x.userId === s.uid);
   const c = job.customer;
   const done = job.checklist.filter((i) => i.done).length;
   const pct = job.checklist.length ? Math.round((done / job.checklist.length) * 100) : 0;
@@ -77,6 +80,12 @@ export default async function WorkerJob({ params }: { params: Promise<{ id: stri
           <span className="text-muted">Balance due</span>
           <span className={t.due ? "font-semibold text-ink" : "text-emerald-700"}>{t.due ? money(t.due) : "Paid"}</span>
         </div>
+        {myShare && (
+          <Link href="/worker/earnings" className="mt-2 flex justify-between border-t border-[#eaeaea] pt-2 text-sm">
+            <span className="text-muted">Your pay ({myShare.rate}%{myShare.tip ? " + tip" : ""}){split.paidOff ? "" : " · once paid"}</span>
+            <span className="font-semibold text-ink">{money(myShare.total)}</span>
+          </Link>
+        )}
       </section>
 
       {(job.customerNotes || job.internalNotes) && (

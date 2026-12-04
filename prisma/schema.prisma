@@ -35,7 +35,7 @@ model User {
   passwordSetAt DateTime?
   role         Role     @default(WORKER)
   active       Boolean  @default(true)
-  payRate      Int      @default(0) // percent of job subtotal paid to worker
+  payRate      Int      @default(0) // default commission: percent of the job total (before tax, after discounts)
   color        String   @default("#6EC1E4")
   hourlyRate   Int      @default(0) // cents per hour
   staffNotes   String?
@@ -44,6 +44,7 @@ model User {
   notes        JobNote[]
   pushSubs     PushSubscription[]
   loginLinks   LoginLink[]
+  payouts      Payout[]
   // Which phone alerts this person gets (Preferences > Notifications)
   pushBookings Boolean  @default(true) // new online bookings
   pushSchedule Boolean  @default(true) // jobs assigned, moved or canceled
@@ -195,6 +196,8 @@ model Job {
   internalNotes String?
   source      String          @default("admin") // admin | online
   allDay      Boolean         @default(false)
+  // Quickwash's own cut of the job total, in percent. The rest is split by each assignee's rate.
+  businessRate Int            @default(10)
   tags        Tag[]
   adjustments JobAdjustment[]
   createdAt   DateTime        @default(now())
@@ -227,6 +230,11 @@ model JobAssignment {
   userId String
   job    Job    @relation(fields: [jobId], references: [id], onDelete: Cascade)
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Commission on this job, percent of the job total (before tax, after discounts)
+  rate       Int     @default(0)
+  // true once someone typed a rate for this job; false = follows the default (solo: everything but
+  // Quickwash's cut, otherwise the person's default rate) and is refilled when the crew changes
+  rateCustom Boolean @default(false)
 
   @@id([jobId, userId])
 }
@@ -252,6 +260,21 @@ model Payment {
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt
   @@index([jobId])
+}
+
+/// Money handed to a crew member against what they've earned (Payouts page).
+model Payout {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount      Int // cents
+  method      String   @default("cash") // cash | venmo | zelle | check | direct | other
+  note        String?
+  paidAt      DateTime @default(now())
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@index([userId, paidAt])
 }
 
 /// The owner's connected Square account (single row, id 1). Tokens are encrypted.
@@ -329,6 +352,9 @@ model Settings {
   autoReceipt   Boolean @default(true)
   tipPercents   String @default("15,20,25")
   tipsOn        Boolean @default(true)
+  businessCut   Int     @default(10) // Quickwash's cut (%) on new jobs
+  // Payouts only count jobs paid on or after this, so older jobs don't show up as owed
+  payoutsStart  DateTime @default(now())
   customMethods String @default("Venmo\nZelle")
   pdfMemo       String @default("")
   pdfHideAddress Boolean @default(false)

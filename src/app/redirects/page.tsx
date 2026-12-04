@@ -42,6 +42,7 @@ const ADMIN: Group = {
     { href: "/admin/services", title: "Services" },
     { href: "/admin/team", title: "Team" },
     { href: "/admin/payments", title: "Payments" },
+    { href: "/admin/payouts", title: "Payouts", note: "What each crew member is owed, mark payouts paid" },
     { href: "/admin/coupons", title: "Coupons" },
     { href: "/admin/search", title: "Search" },
     { href: "/admin/preferences", title: "Preferences" },
@@ -49,13 +50,16 @@ const ADMIN: Group = {
     { href: "/admin/integrations", title: "Integrations", note: "Square connection" },
     { href: "/admin/backups", title: "Backups", note: "Download everything, daily backups" },
   ],
-  examples: ["A job: /admin/jobs/…", "A customer: /admin/customers/…", "A service: /admin/services/…", "A team member: /admin/team/…"],
+  examples: ["A job: /admin/jobs/…", "A customer: /admin/customers/…", "A service: /admin/services/…", "A team member: /admin/team/…", "One person's payouts: /admin/payouts/…"],
 };
 
 const CREW: Group = {
   title: "Crew",
   desc: "Crew members and the owner.",
-  pages: [{ href: "/worker", title: "Crew home", note: "Today's jobs for the signed-in crew member" }],
+  pages: [
+    { href: "/worker", title: "Crew home", note: "Today's jobs for the signed-in crew member" },
+    { href: "/worker/earnings", title: "My earnings", note: "What the signed-in crew member has earned and is owed" },
+  ],
   examples: ["A crew job: /worker/jobs/…"],
 };
 
