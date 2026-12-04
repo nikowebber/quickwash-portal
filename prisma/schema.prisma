@@ -40,6 +40,49 @@ model User {
   createdAt    DateTime @default(now())
   jobs         JobAssignment[]
   notes        JobNote[]
+  pushSubs     PushSubscription[]
+  // Which phone alerts this person gets (Preferences > Notifications)
+  pushBookings Boolean  @default(true) // new online bookings
+  pushSchedule Boolean  @default(true) // jobs assigned, moved or canceled
+  pushPayments Boolean  @default(true) // payments received
+  pushCrew     Boolean  @default(true) // crew on the way / started / finished
+  pushTexts    Boolean  @default(true) // customer replied to a text
+}
+
+/// A phone or computer that said yes to push alerts for a user.
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  device    String?
+  createdAt DateTime @default(now())
+  lastUsedAt DateTime?
+
+  @@index([userId])
+}
+
+/// Every text sent to or received from a customer through Twilio.
+model TextMessage {
+  id         String   @id @default(cuid())
+  customerId String?
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  jobId      String?
+  job        Job?     @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  direction  String   @default("out") // out | in
+  kind       String   @default("custom") // onMyWay | reminder | scheduled | completed | review | canceled | invoice | ready | custom | reply
+  phone      String // customer's number, +1XXXXXXXXXX
+  body       String
+  status     String   @default("queued") // queued | sent | delivered | failed | received
+  error      String?
+  twilioSid  String?  @unique
+  sentById   String?
+  createdAt  DateTime @default(now())
+
+  @@index([customerId, createdAt])
+  @@index([jobId, kind])
 }
 
 model Customer {
@@ -60,6 +103,7 @@ model Customer {
   reviewsOn Boolean   @default(true)
   offersOn  Boolean   @default(false)
   creditBalance Int   @default(0) // cents
+  texts     TextMessage[]
   tags      Tag[]
   createdAt DateTime  @default(now())
   vehicles  Vehicle[]
@@ -138,6 +182,7 @@ model Job {
   notes       JobNote[]
   checklist   ChecklistItem[]
   photos      JobPhoto[]
+  texts       TextMessage[]
 }
 
 model LineItem {
@@ -255,6 +300,7 @@ model Settings {
   msgReviewOn   Boolean @default(false)
   msgCanceled   String @default("Hi {first}, your appointment with {business} on {date} has been canceled. Reply here to reschedule.")
   msgReady      String @default("Hi {first}, your vehicle is ready for pickup!")
+  autoTexts     Boolean @default(true) // send the switched-on messages automatically once Twilio is set up
   quoteComment  String @default("")
   paymentComment String @default("")
   autoReceipt   Boolean @default(true)

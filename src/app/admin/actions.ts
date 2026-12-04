@@ -3,10 +3,12 @@ import { getSettings } from "@/lib/settings";
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import type { JobStatus, VehicleSize } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireOwner } from "@/lib/auth";
 import { fromLocal, toCents } from "@/lib/format";
+import { onJobCreated, onScheduleChanged, onStatusChanged } from "@/lib/notify";
 
 const str = (fd: FormData, k: string) => {
   const v = String(fd.get(k) ?? "").trim();
@@ -101,7 +103,7 @@ export async function deleteVehicle(fd: FormData) {
 /* ---------- jobs ---------- */
 
 export async function createJob(fd: FormData) {
-  await requireOwner();
+  const me = await requireOwner();
   let customerId = str(fd, "customerId");
   if (!customerId) {
     const c = await db.customer.create({
@@ -145,17 +147,19 @@ export async function createJob(fd: FormData) {
       checklist: { create: await defaultChecklist() },
     },
   });
+  after(() => onJobCreated(job.id, me.uid));
   revalidatePath("/admin", "layout");
   redirect(`/admin/jobs/${job.id}`);
 }
 
 export async function updateJobSchedule(fd: FormData) {
-  await requireOwner();
+  const me = await requireOwner();
   const id = String(fd.get("id"));
   const allDay = fd.get("allDay") === "on";
   const date = str(fd, "date");
   const scheduledAt = allDay && date ? fromLocal(date, 8 * 60) : parseWhen(fd);
-  const job = await db.job.findUniqueOrThrow({ where: { id } });
+  const job = await db.job.findUniqueOrThrow({ where: { id }, include: { assignments: true } });
+  const before = { scheduledAt: job.scheduledAt, crew: job.assignments.map((a) => a.userId) };
   const completed = str(fd, "completedAt");
   await db.job.update({
     where: { id },
@@ -172,6 +176,7 @@ export async function updateJobSchedule(fd: FormData) {
   await db.jobAssignment.deleteMany({ where: { jobId: id } });
   const assignees = fd.getAll("assignee").map(String);
   if (assignees.length) await db.jobAssignment.createMany({ data: assignees.map((userId) => ({ jobId: id, userId })) });
+  after(() => onScheduleChanged(id, before, me.uid));
   revalidatePath("/admin", "layout");
 }
 
@@ -247,7 +252,7 @@ export async function setJobTags(fd: FormData) {
 }
 
 export async function setJobStatus(fd: FormData) {
-  await requireOwner();
+  const me = await requireOwner();
   const id = String(fd.get("id"));
   const status = String(fd.get("status")) as JobStatus;
   const now = new Date();
@@ -263,6 +268,7 @@ export async function setJobStatus(fd: FormData) {
     const j = await db.job.findUnique({ where: { id }, select: { customerId: true } });
     if (j) await db.customer.update({ where: { id: j.customerId }, data: { stage: "EXISTING" } });
   }
+  after(() => onStatusChanged(id, status, me.uid));
   revalidatePath("/admin", "layout");
 }
 
@@ -517,7 +523,7 @@ const PREF_STRINGS = [
   "defaultChecklist",
 ] as const;
 const PREF_INTS = ["openHour", "closeHour", "slotMins", "bufferMins", "bookingDaysOut", "weekStartsOn"] as const;
-const PREF_BOOLS = [
+const PREF_BOOLS = ["autoTexts", 
   "hideRevenue", "msgScheduledOn", "reminderOn", "msgCompletedOn", "msgReviewOn", "autoReceipt", "tipsOn",
   "pdfHideAddress", "pdfHideCustomer", "pdfHidePricing", "pdfHideQty", "pdfHideDescription",
 ] as const;

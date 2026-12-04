@@ -1,4 +1,6 @@
 "use server";
+import { after } from "next/server";
+import { onNewBooking } from "@/lib/notify";
 import { getSettings } from "@/lib/settings";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -75,5 +77,6 @@ export async function submitBooking(input: BookingInput): Promise<{ ok: true; nu
       checklist: { create: st.defaultChecklist.split("\n").map((x) => x.trim()).filter(Boolean).map((label, sort) => ({ label, sort })) },
     },
   });
+  after(() => onNewBooking(job.id));
   return { ok: true, number: job.number };
 }

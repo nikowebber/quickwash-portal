@@ -1,7 +1,9 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { syncPayment, verifyWebhook } from "@/lib/square";
+import { isSettled } from "@/lib/jobs";
+import { onPaymentReceived } from "@/lib/notify";
 
 /**
  * Square calls this when an invoice is paid, a card payment changes or a refund goes through,
@@ -25,7 +27,9 @@ export async function POST(req: NextRequest) {
     const rows = await db.payment.findMany({ where });
     for (const row of rows) {
       try {
-        await syncPayment(row);
+        const updated = await syncPayment(row);
+        // Ping the owner the moment a customer pays an invoice (or a card payment clears).
+        if (!isSettled(row) && isSettled(updated)) after(() => onPaymentReceived(row.id));
         revalidatePath(`/admin/jobs/${row.jobId}`);
       } catch (e) {
         console.error("Square webhook sync failed", event.type, e);

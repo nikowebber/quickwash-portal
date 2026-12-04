@@ -8,6 +8,7 @@ import { jobTotals, vehicleLabel } from "@/lib/jobs";
 import { fill, templates } from "@/lib/messages";
 import { mapsHref, smsHref, telHref } from "@/lib/links";
 import { OmwButton } from "../../OmwButton";
+import { textsLive } from "@/lib/sms";
 import { PhotoUploader } from "@/components/PhotoUploader";
 import { addNote, toggleChecklist, workerStatus } from "../../actions";
 
@@ -58,7 +59,7 @@ export default async function WorkerJob({ params }: { params: Promise<{ id: stri
       <div className="grid grid-cols-3 gap-2">
         <a href={telHref(c.phone)} className="rounded-lg border border-[#eaeaea] bg-white py-3 text-center text-sm">Call</a>
         <a href={smsHref(c.phone)} className="rounded-lg border border-[#eaeaea] bg-white py-3 text-center text-sm">Text</a>
-        <OmwButton jobId={job.id} href={smsHref(c.phone, omwText)} />
+        <OmwButton jobId={job.id} href={smsHref(c.phone, omwText)} live={textsLive() && Boolean(c.phone)} />
       </div>
       {job.onMyWayAt && <p className="-mt-2 text-xs text-[#8f8f8f]">On-my-way sent {fmtTime(job.onMyWayAt)}</p>}
 
