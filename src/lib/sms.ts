@@ -53,10 +53,10 @@ export async function sendText(input: SendInput): Promise<SendResult> {
   if (!to) return { ok: false, error: "That phone number doesn't look right." };
   const body = input.body.trim();
   if (!body) return { ok: false, error: "The message is empty." };
-  // Carrier rules (A2P 10DLC): only text customers who opted in.
+  // Carrier rules (A2P 10DLC): never text customers who opted out.
   if (input.customerId) {
     const c = await db.customer.findUnique({ where: { id: input.customerId }, select: { smsConsent: true } });
-    if (!c?.smsConsent) return { ok: false, error: "This customer hasn't agreed to texts yet. Turn on \"Agreed to texts\" on their profile once they say yes." };
+    if (!c?.smsConsent) return { ok: false, error: "Texts are off for this customer (they replied STOP or were turned off on their profile)." };
   }
 
   const row = await db.textMessage.create({

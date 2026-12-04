@@ -103,8 +103,9 @@ model Customer {
   reviewsOn Boolean   @default(true)
   offersOn  Boolean   @default(false)
   creditBalance Int   @default(0) // cents
-  // Agreed to get texts from Quickwash's Twilio number (A2P 10DLC opt-in).
-  smsConsent       Boolean   @default(false)
+  // Gets texts from Quickwash's Twilio number. On by default (giving a phone number is the opt-in,
+  // per the line under the phone field on the booking page); off after they text STOP or staff turn it off.
+  smsConsent       Boolean   @default(true)
   smsConsentAt     DateTime?
   smsConsentSource String? // online booking | staff | texted START
   texts     TextMessage[]

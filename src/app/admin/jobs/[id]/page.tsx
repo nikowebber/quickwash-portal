@@ -346,7 +346,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                     );
                   })}
                   {!c.remindersOn && <p className="border-t border-slate-100 px-4 py-2 text-xs text-muted">This customer opted out of automated reminders.</p>}
-                  {textsLive() && !c.smsConsent && <p className="border-t border-slate-100 px-4 py-2 text-xs text-muted">This customer hasn&apos;t agreed to texts from the business number, so these open your phone&apos;s Messages app. Turn on &quot;Agreed to texts&quot; on their profile once they say yes.</p>}
+                  {textsLive() && !c.smsConsent && <p className="border-t border-slate-100 px-4 py-2 text-xs text-muted">Texts are off for this customer (they replied STOP or were turned off), so these open your phone&apos;s Messages app.</p>}
                 </section>
               )}
 

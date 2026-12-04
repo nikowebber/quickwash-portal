@@ -1,4 +1,4 @@
-/** Wording shown next to the "agree to texts" box. Carriers check this during A2P 10DLC review, so keep it complete. */
+/** Line under the phone field on the booking page. Carriers check this during A2P 10DLC review, so keep it complete. */
 export const SMS_CONSENT_TEXT = (business: string) =>
-  `Yes, text me appointment confirmations, reminders and updates from ${business} at the number above. Message frequency varies. Msg & data rates may apply. Reply STOP to opt out, HELP for help. Agreeing isn't required to book.`;
+  `By giving your phone number you agree to receive appointment texts from ${business}. Msg frequency varies. Msg & data rates may apply. Reply STOP to opt out, HELP for help.`;
 export const SMS_TERMS_PATH = "/sms-terms";

@@ -56,7 +56,7 @@ export function BookingFlow({ services, today, daysOut, openDays, phone, busines
         name: String(fd.get("name")), phone: String(fd.get("phone")), email: String(fd.get("email") ?? ""),
         address: String(fd.get("address")), year: String(fd.get("year") ?? ""), make: String(fd.get("make")),
         model: String(fd.get("model") ?? ""), color: String(fd.get("color") ?? ""), notes: String(fd.get("notes") ?? ""),
-        website: String(fd.get("website") ?? ""), smsConsent: fd.get("smsConsent") === "on",
+        website: String(fd.get("website") ?? ""),
       });
       if (r.ok) setDone(r.number);
       else setError(r.error);
@@ -134,7 +134,10 @@ export function BookingFlow({ services, today, daysOut, openDays, phone, busines
         <Step n={4} title="Your details">
           <form action={submit} className="grid gap-3 sm:grid-cols-2">
             <input name="name" required placeholder="Full name *" className="input" autoComplete="name" />
-            <input name="phone" required type="tel" placeholder="Mobile phone *" className="input" autoComplete="tel" />
+            <div>
+              <input name="phone" required type="tel" placeholder="Mobile phone *" className="input w-full" autoComplete="tel" />
+              <p className="mt-1 px-1 text-[11px] leading-snug text-slate-400">{SMS_CONSENT_TEXT(business)} <a href={SMS_TERMS_PATH} target="_blank" className="underline">SMS Terms &amp; Privacy</a></p>
+            </div>
             <input name="email" type="email" placeholder="Email" className="input sm:col-span-2" autoComplete="email" />
             <input name="address" required placeholder="Where should we come? (street, town) *" className="input sm:col-span-2" autoComplete="street-address" />
             <div className="grid grid-cols-4 gap-2 sm:col-span-2">
@@ -145,10 +148,6 @@ export function BookingFlow({ services, today, daysOut, openDays, phone, busines
             </div>
             <textarea name="notes" rows={2} placeholder="Anything we should know? Gate code, pet hair, water access…" className="input sm:col-span-2" />
             <input name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
-            <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 p-3 text-sm text-slate-600 sm:col-span-2">
-              <input type="checkbox" name="smsConsent" className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{SMS_CONSENT_TEXT(business)} <a href={SMS_TERMS_PATH} target="_blank" className="underline">SMS Terms &amp; Privacy</a></span>
-            </label>
             <div className="flex items-center justify-between rounded-lg bg-slate-50 p-4 sm:col-span-2">
               <div>
                 <div className="text-sm text-slate-500">{format(new Date(date + "T12:00:00"), "EEE, MMM d")} · {minsLabel(minutes)}</div>

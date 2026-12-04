@@ -37,8 +37,7 @@ export async function saveCustomer(fd: FormData) {
     name: str(fd, "name") ?? "Unnamed", email: str(fd, "email"), phone: str(fd, "phone"),
     address: str(fd, "address"), city: str(fd, "city"), notes: str(fd, "notes"), source: str(fd, "source"),
   };
-  const consent = !id && fd.get("smsConsent") === "on" ? { smsConsent: true, smsConsentAt: new Date(), smsConsentSource: "staff" } : {};
-  const c = id ? await db.customer.update({ where: { id }, data }) : await db.customer.create({ data: { ...data, ...consent } });
+  const c = id ? await db.customer.update({ where: { id }, data }) : await db.customer.create({ data });
   revalidatePath("/admin/customers");
   redirect(`/admin/customers/${c.id}`);
 }
@@ -113,7 +112,6 @@ export async function createJob(fd: FormData) {
     const c = await db.customer.create({
       data: {
         name: str(fd, "newName") ?? "New customer", phone: str(fd, "newPhone"), email: str(fd, "newEmail"), address: str(fd, "newAddress"),
-        ...(fd.get("newSmsConsent") === "on" ? { smsConsent: true, smsConsentAt: new Date(), smsConsentSource: "staff" } : {}),
       },
     });
     customerId = c.id;
