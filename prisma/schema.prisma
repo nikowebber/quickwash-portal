@@ -113,6 +113,7 @@ model Customer {
   notes     String?
   source    String?
   squareCustomerId String?
+  importRef String?   @unique // e.g. "urable:<id>" for customers brought over from Urable
   stage     String    @default("NEW") // LEAD | NEW | CONTACTED | EXISTING
   kind      String    @default("person") // person | business
   company   String?
@@ -193,7 +194,8 @@ model Job {
   taxRate     Int             @default(0) // basis points
   customerNotes String?
   internalNotes String?
-  source      String          @default("admin") // admin | online
+  source      String          @default("admin") // admin | online | urable
+  importRef   String?         @unique // e.g. "urable:<id>" for jobs brought over from Urable
   allDay      Boolean         @default(false)
   tags        Tag[]
   adjustments JobAdjustment[]

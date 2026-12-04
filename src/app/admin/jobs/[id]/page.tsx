@@ -119,6 +119,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
             {job.status === "COMPLETED" && job.completedAt ? <>Completed: <b className="text-ink">{fmtDate(job.completedAt, "M/d/yy")}, {fmtTime(job.completedAt)}</b></>
               : job.scheduledAt ? <>Scheduled: <b className="text-ink">{fmtDate(job.scheduledAt, "EEE M/d/yy")}, {fmtTime(job.scheduledAt)}</b></> : "Not scheduled yet"}
             {job.source === "online" && <span className="chip ml-2 bg-gold/30 text-navy">Booked online</span>}
+            {job.source === "urable" && <span className="chip ml-2 bg-slate-100 text-slate-600">From Urable</span>}
           </p>
 
           <div className="grid items-start gap-3 lg:grid-cols-[3fr_2fr]">

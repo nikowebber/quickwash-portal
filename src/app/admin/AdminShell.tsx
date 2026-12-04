@@ -36,6 +36,7 @@ const GROUPS: { title?: string; items: Item[] }[] = [
       { href: "/admin/preferences", label: "Preferences", icon: "sliders" },
       { href: "/admin/integrations", label: "Integrations", icon: "card" },
       { href: "/admin/backups", label: "Backups", icon: "doc" },
+      { href: "/admin/import", label: "Import from Urable", icon: "customers" },
     ],
   },
 ];
