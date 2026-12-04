@@ -42,3 +42,7 @@ export function depositFor(total: number, s: { depositType: string; depositValue
 
 /** Money actually received (refunds are subtracted via `refunded`). Pending/failed invoices don't count. */
 export const isSettled = (p: { status: string }) => ["paid", "partial_refund", "refunded"].includes(p.status);
+
+/** How an adjustment reads on the job and the invoice: "COMP - Niko (Note: scratch on bumper)". */
+export const adjustmentLabel = (a: { name: string; mode: string; value: number; note?: string | null }) =>
+  `${a.name}${a.mode === "percent" ? ` (${a.value / 100}%)` : ""}${a.note ? ` (Note: ${a.note})` : ""}`;

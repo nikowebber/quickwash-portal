@@ -402,6 +402,9 @@ model JobAdjustment {
   mode   String @default("fixed")
   value  Int
   couponId String?
+  note     String? // shown on the invoice, e.g. "(Note: comp)"
+  compById String? // the employee who comped it ("COMP - Niko"); a discount that counts against them
+  createdAt DateTime @default(now())
 
   @@index([jobId])
 }

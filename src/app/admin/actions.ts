@@ -128,8 +128,34 @@ export async function createJob(fd: FormData) {
   }
   const vehicle = vehicleId ? await db.vehicle.findUnique({ where: { id: vehicleId } }) : null;
   const large = vehicle?.size === "LARGE";
-  const serviceIds = fd.getAll("serviceId").map(String);
-  const services = await db.service.findMany({ where: { id: { in: serviceIds } }, orderBy: [{ isPackage: "desc" }, { sort: "asc" }] });
+  // Line items as picked on the form (default prices, changed per job when needed); older forms send serviceId only.
+  type PostedItem = { serviceId?: string; name?: string; price?: number };
+  let posted: PostedItem[] = [];
+  try { posted = JSON.parse(String(fd.get("items") ?? "[]")); } catch { posted = []; }
+  if (!posted.length) posted = fd.getAll("serviceId").map((id) => ({ serviceId: String(id) }));
+  const catalog = await db.service.findMany({ where: { id: { in: posted.map((p) => p.serviceId).filter((x): x is string => Boolean(x)) } } });
+  const services = catalog;
+  const lineItems = posted.map((p, i) => {
+    const s = catalog.find((x) => x.id === p.serviceId);
+    const price = typeof p.price === "number" && p.price >= 0 ? Math.round(p.price) : s ? (large && s.priceLarge != null ? s.priceLarge : s.priceStandard) : 0;
+    return {
+      serviceId: s?.id ?? null, vehicleId, sort: i, unitPrice: price,
+      name: s ? (s.isPackage ? `${s.name} (${large ? "Large SUV" : "Sedan/SUV"})` : s.name) : (p.name?.trim() || "Custom item"),
+    };
+  }).filter((li) => li.serviceId || li.name !== "Custom item" || li.unitPrice > 0);
+  type PostedAdj = { type?: string; compById?: string; name?: string; value?: string; mode?: string; note?: string };
+  let postedAdj: PostedAdj[] = [];
+  try { postedAdj = JSON.parse(String(fd.get("adjustments") ?? "[]")); } catch { postedAdj = []; }
+  const people = await db.user.findMany({ where: { id: { in: postedAdj.map((a) => a.compById ?? "") } }, select: { id: true, name: true } });
+  const adjustments = postedAdj.map((a) => {
+    const value = Math.round((parseFloat(String(a.value ?? "").replace(/[$,%]/g, "")) || 0) * 100);
+    const who = a.type === "comp" ? people.find((p) => p.id === a.compById) : undefined;
+    return {
+      name: who ? `COMP - ${who.name.split(" ")[0]}` : a.name?.trim() || (a.type === "fee" ? "Fee" : "Discount"),
+      kind: a.type === "fee" ? "fee" : "discount", mode: a.mode === "percent" ? "percent" : "fixed", value,
+      note: a.note?.trim() || null, compById: who?.id ?? null,
+    };
+  }).filter((a) => a.value > 0);
   const customer = await db.customer.findUniqueOrThrow({ where: { id: customerId } });
   const scheduledAt = parseWhen(fd);
   const assignees = fd.getAll("assignee").map(String);
@@ -144,13 +170,8 @@ export async function createJob(fd: FormData) {
       address: str(fd, "address") ?? customer.address,
       customerNotes: str(fd, "customerNotes"),
       internalNotes: str(fd, "internalNotes"),
-      lineItems: {
-        create: services.map((s, i) => ({
-          serviceId: s.id, vehicleId, sort: i,
-          name: s.isPackage ? `${s.name} (${large ? "Large SUV" : "Sedan/SUV"})` : s.name,
-          unitPrice: large && s.priceLarge != null ? s.priceLarge : s.priceStandard,
-        })),
-      },
+      lineItems: { create: lineItems },
+      adjustments: { create: adjustments },
       assignments: { create: assignees.map((userId) => ({ userId })) },
       checklist: { create: await defaultChecklist() },
     },
@@ -222,25 +243,33 @@ export async function saveLineItems(fd: FormData) {
 export async function addAdjustment(fd: FormData) {
   await requireOwner();
   const jobId = String(fd.get("jobId"));
-  const code = str(fd, "coupon")?.toUpperCase();
-  const presetId = str(fd, "presetId");
-  if (code) {
-    const cp = await db.coupon.findUnique({ where: { code } });
-    if (!cp || !cp.active || (cp.expiresAt && cp.expiresAt < new Date()) || (cp.maxUses != null && cp.uses >= cp.maxUses)) redirect(`/admin/jobs/${jobId}?adjerr=${encodeURIComponent(`Coupon ${code} isn't valid or has expired.`)}`);
+  const type = str(fd, "type") ?? (str(fd, "coupon") ? "coupon" : str(fd, "presetId") ? "preset" : String(fd.get("kind") ?? "discount"));
+  const note = str(fd, "note");
+  const fail = (m: string) => redirect(`/admin/jobs/${jobId}?adjerr=${encodeURIComponent(m)}`);
+  if (type === "coupon") {
+    const code = str(fd, "coupon")?.toUpperCase() ?? "";
+    const cp = code ? await db.coupon.findUnique({ where: { code } }) : null;
+    if (!cp || !cp.active || (cp.expiresAt && cp.expiresAt < new Date()) || (cp.maxUses != null && cp.uses >= cp.maxUses)) fail(`Coupon ${code} isn't valid or has expired.`);
     await db.$transaction([
-      db.jobAdjustment.create({ data: { jobId, name: `Coupon ${cp.code}`, kind: "discount", mode: cp.mode, value: cp.value, couponId: cp.id } }),
-      db.coupon.update({ where: { id: cp.id }, data: { uses: { increment: 1 } } }),
+      db.jobAdjustment.create({ data: { jobId, name: `Coupon ${cp!.code}`, kind: "discount", mode: cp!.mode, value: cp!.value, couponId: cp!.id } }),
+      db.coupon.update({ where: { id: cp!.id }, data: { uses: { increment: 1 } } }),
     ]);
-  } else if (presetId) {
-    const p = await db.feeDiscount.findUniqueOrThrow({ where: { id: presetId } });
-    await db.jobAdjustment.create({ data: { jobId, name: p.name, kind: p.kind, mode: p.mode, value: p.value } });
+  } else if (type === "preset") {
+    const p = await db.feeDiscount.findUniqueOrThrow({ where: { id: String(fd.get("presetId")) } });
+    await db.jobAdjustment.create({ data: { jobId, name: p.name, kind: p.kind, mode: p.mode, value: p.value, note } });
   } else {
     const mode = fd.get("mode") === "percent" ? "percent" : "fixed";
     const raw = parseFloat(String(fd.get("value") ?? "").replace(/[$,%]/g, ""));
-    if (!(raw > 0)) redirect(`/admin/jobs/${jobId}?adjerr=${encodeURIComponent("Enter an amount for the adjustment.")}`);
-    await db.jobAdjustment.create({
-      data: { jobId, name: str(fd, "name") ?? (fd.get("kind") === "fee" ? "Fee" : "Discount"), kind: fd.get("kind") === "fee" ? "fee" : "discount", mode, value: Math.round(raw * 100) },
-    });
+    if (!(raw > 0)) fail("Enter an amount for the adjustment.");
+    let name = str(fd, "name") ?? (type === "fee" ? "Fee" : "Discount");
+    let compById: string | null = null;
+    if (type === "comp") {
+      const who = await db.user.findUnique({ where: { id: String(fd.get("compById") ?? "") } });
+      if (!who) fail("Pick who is comping it.");
+      compById = who!.id;
+      name = `COMP - ${who!.name.split(" ")[0]}`;
+    }
+    await db.jobAdjustment.create({ data: { jobId, name, kind: type === "fee" ? "fee" : "discount", mode, value: Math.round(raw * 100), note, compById } });
   }
   revalidatePath(`/admin/jobs/${jobId}`);
 }
