@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "All pages | Quickwash", robots: { in
 type Page = { href: string; title: string; note?: string };
 type Group = { title: string; desc: string; pages: Page[]; examples?: string[] };
 
-// Every page in the portal. When a page is added under src/app, add it here too.
+// Every page in the portal. When a page is added under src/app, add it here too: `npm run build` fails if one is missing (scripts/check-pages.mjs).
 const PUBLIC: Group = {
   title: "Public",
   desc: "Anyone can open these.",
