@@ -43,7 +43,7 @@ const saleLabel = (p: SqSale) => {
   return p.source_type === "CASH" ? "Cash" : (p.source_type ?? "Square").replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (m) => m.toUpperCase());
 };
 
-export const METHOD: Record<string, string> = { square_app: "Square app", square_sale: "Square sale", square_card: "Card (Square)", square_invoice: "Square invoice", cash: "Cash", check: "Check", card: "Card", square: "Square", venmo: "Venmo", zelle: "Zelle", other: "Other" };
+export const METHOD: Record<string, string> = { urable: "Paid in Urable", square_app: "Square app", square_sale: "Square sale", square_card: "Card (Square)", square_invoice: "Square invoice", cash: "Cash", check: "Check", card: "Card", square: "Square", venmo: "Venmo", zelle: "Zelle", other: "Other" };
 
 const viewStatus = (p: Payment) => (p.status === "pending" && p.dueAt && p.dueAt < new Date() ? "past_due" : p.status);
 
