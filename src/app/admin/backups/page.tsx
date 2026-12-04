@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { fmtDate, fmtTime } from "@/lib/format";
-import { blobReady, KEEP, listBackups } from "@/lib/backupStore";
+import { storeReady, KEEP, listBackups } from "@/lib/backupStore";
 import { Icon } from "@/components/Icon";
 import { backupNow } from "./actions";
 
@@ -11,7 +11,7 @@ const size = (b: number) => (b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.ma
 export default async function BackupsPage({ searchParams }: { searchParams: Promise<{ err?: string; saved?: string }> }) {
   const { err, saved } = await searchParams;
   const [customers, jobs, payments] = await Promise.all([db.customer.count(), db.job.count(), db.payment.count()]);
-  const ready = blobReady();
+  const ready = storeReady();
   let backups: Awaited<ReturnType<typeof listBackups>> = [];
   let listErr: string | null = null;
   if (ready) { try { backups = await listBackups(); } catch (e) { listErr = e instanceof Error ? e.message : "Couldn't read backups."; } }
@@ -41,11 +41,10 @@ export default async function BackupsPage({ searchParams }: { searchParams: Prom
         <div className="p-4 text-sm">
           {!ready ? (
             <div className="space-y-2">
-              <p>Turn on a backup every night at 3 AM, kept for {KEEP} days, stored privately in your Vercel account. One time setup:</p>
+              <p>Turn on a free backup every night at 3 AM, kept for {KEEP} days, stored privately in your Supabase project (free storage, nothing new to pay for). One time setup:</p>
               <ol className="list-decimal space-y-1 pl-5 text-muted">
-                <li>Open your project at vercel.com and go to <b className="text-ink">Storage</b>.</li>
-                <li>Click <b className="text-ink">Create</b>, pick <b className="text-ink">Blob</b>, and set access to <b className="text-ink">Private</b>.</li>
-                <li>Connect it to the quickwash-portal project (all environments), then redeploy.</li>
+                <li>In Supabase, open your project, then <b className="text-ink">Project Settings</b> &gt; <b className="text-ink">API Keys</b>, and copy the <b className="text-ink">secret</b> (service_role) key.</li>
+                <li>In Vercel, add it under Settings &gt; Environment Variables as <b className="text-ink">SUPABASE_SERVICE_ROLE_KEY</b> (Production), then redeploy.</li>
               </ol>
             </div>
           ) : listErr ? (

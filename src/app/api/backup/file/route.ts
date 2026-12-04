@@ -8,9 +8,9 @@ export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   if ((await getSession())?.role !== "OWNER") return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const pathname = req.nextUrl.searchParams.get("p") ?? "";
-  const r = await readBackup(pathname);
-  if (!r) return new NextResponse("Not found", { status: 404 });
-  return new NextResponse(r.stream, {
+  const body = await readBackup(pathname);
+  if (!body) return new NextResponse("Not found", { status: 404 });
+  return new NextResponse(body, {
     headers: {
       "Content-Type": "application/zip",
       "Content-Disposition": `attachment; filename="${pathname.split("/").pop()}"`,

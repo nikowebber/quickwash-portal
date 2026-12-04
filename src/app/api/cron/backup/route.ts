@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { blobReady, saveBackup } from "@/lib/backupStore";
+import { storeReady, saveBackup } from "@/lib/backupStore";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -11,6 +11,6 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== "production") return NextResponse.json({ skipped: "not production" });
-  if (!blobReady()) return NextResponse.json({ skipped: "no Blob store connected" });
+  if (!storeReady()) return NextResponse.json({ skipped: "SUPABASE_SERVICE_ROLE_KEY not set" });
   return NextResponse.json(await saveBackup());
 }
