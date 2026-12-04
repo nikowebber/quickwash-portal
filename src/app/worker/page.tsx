@@ -30,74 +30,74 @@ export default async function WorkerHome() {
     <div className="mx-auto max-w-xl px-4 pb-16">
       <header className="flex items-center justify-between py-4">
         <div>
-          <div className="font-display text-lg font-bold">Hi {me.name.split(" ")[0]}</div>
-          <div className="text-sm text-slate-400">{todays.length ? `${todays.length} job${todays.length > 1 ? "s" : ""} today` : "No jobs today"}</div>
+          <div className="text-lg font-semibold tracking-tight">Hi {me.name.split(" ")[0]}</div>
+          <div className="text-sm text-muted">{todays.length ? `${todays.length} job${todays.length > 1 ? "s" : ""} today` : "No jobs today"}</div>
         </div>
         <div className="flex items-center gap-3 text-sm">
-          {s.role === "OWNER" && <Link href="/admin" className="text-gold">Admin</Link>}
-          <form action={logout}><button className="text-slate-400">Log out</button></form>
+          {s.role === "OWNER" && <Link href="/admin" className="font-medium text-ink underline underline-offset-4">Admin</Link>}
+          <form action={logout}><button className="text-muted">Log out</button></form>
         </div>
       </header>
 
       <div className="grid grid-cols-2 gap-3">
         <Tile label="This month" value={money(earned)} />
-        <Tile label="Jobs done" value={String(monthDone.length)} gold />
+        <Tile label="Jobs done" value={String(monthDone.length)} />
       </div>
 
-      <h2 className="mb-2 mt-6 text-xs font-semibold uppercase tracking-widest text-slate-400">Next 7 days</h2>
+      <h2 className="mb-2 mt-6 text-xs font-medium text-muted">Next 7 days</h2>
       <div className="grid grid-cols-7 gap-1.5">
         {next14.map((d, i) => {
           const iso = format(d, "yyyy-MM-dd");
           const js = [...todays, ...upcoming].filter((j) => localDay(j.scheduledAt!) === iso);
           return (
-            <div key={iso} className={`rounded-lg border py-2 text-center ${i === 0 ? "border-gold bg-gold/10" : "border-white/10 bg-white/5"}`}>
-              <div className="text-[10px] text-slate-400">{format(d, "EEEEE")}</div>
+            <div key={iso} className={`rounded-lg border py-2 text-center ${i === 0 ? "border-ink bg-white" : "border-[#eaeaea] bg-white"}`}>
+              <div className="text-[10px] text-muted">{format(d, "EEEEE")}</div>
               <div className="font-display font-bold">{format(d, "d")}</div>
-              <div className={`text-[10px] ${js.length ? "text-gold" : "text-slate-500"}`}>{js.length ? fmtTime(js[0].scheduledAt).replace(":00", "").replace(" ", "").toLowerCase() : "Off"}</div>
+              <div className={`text-[10px] ${js.length ? "font-medium text-ink" : "text-[#8f8f8f]"}`}>{js.length ? fmtTime(js[0].scheduledAt).replace(":00", "").replace(" ", "").toLowerCase() : "Off"}</div>
             </div>
           );
         })}
       </div>
 
-      <h2 className="mb-2 mt-6 text-xs font-semibold uppercase tracking-widest text-slate-400">Today</h2>
+      <h2 className="mb-2 mt-6 text-xs font-medium text-muted">Today</h2>
       {todays.length ? <div className="space-y-2">{todays.map((j) => <WJob key={j.id} j={j} />)}</div> : <Empty text="Nothing on today. Enjoy it." />}
 
-      <h2 className="mb-2 mt-6 text-xs font-semibold uppercase tracking-widest text-slate-400">Coming up</h2>
+      <h2 className="mb-2 mt-6 text-xs font-medium text-muted">Coming up</h2>
       {upcoming.length ? <div className="space-y-2">{upcoming.map((j) => <WJob key={j.id} j={j} showDay />)}</div> : <Empty text="Nothing scheduled yet." />}
 
-      <div className="mt-10 flex justify-center opacity-40"><Logo light className="h-5" /></div>
+      <div className="mt-10 flex justify-center opacity-40"><Logo className="h-4" /></div>
     </div>
   );
 }
 
-function Tile({ label, value, gold }: { label: string; value: string; gold?: boolean }) {
+function Tile({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-white/5 p-4">
-      <div className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">{label}</div>
-      <div className={`font-display text-2xl font-bold ${gold ? "text-gold" : ""}`}>{value}</div>
+    <div className="rounded-lg border border-[#eaeaea] bg-white p-4">
+      <div className="text-xs font-medium text-muted">{label}</div>
+      <div className={`text-2xl font-semibold tracking-tight`}>{value}</div>
     </div>
   );
 }
 
 function Empty({ text }: { text: string }) {
-  return <div className="rounded-xl border border-white/10 bg-white/5 py-8 text-center text-sm text-slate-400">{text}</div>;
+  return <div className="rounded-lg border border-[#eaeaea] bg-white py-8 text-center text-sm text-muted">{text}</div>;
 }
 
 function WJob({ j, showDay }: { j: Awaited<ReturnType<typeof db.job.findMany<{ include: typeof jobInclude }>>>[number]; showDay?: boolean }) {
   const v = j.lineItems.find((l) => l.vehicle)?.vehicle;
   return (
-    <Link href={`/worker/jobs/${j.id}`} className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-4 hover:border-gold/60">
+    <Link href={`/worker/jobs/${j.id}`} className="flex items-center gap-3 rounded-lg border border-[#eaeaea] bg-white p-4 hover:border-[#d4d4d4]">
       <div className="w-20 shrink-0 whitespace-nowrap text-center text-sm">
-        {showDay && <div className="text-[11px] text-slate-400">{format(toLocal(j.scheduledAt!), "EEE M/d")}</div>}
-        <div className="font-display font-bold text-gold">{fmtTime(j.scheduledAt)}</div>
+        {showDay && <div className="text-[11px] text-muted">{format(toLocal(j.scheduledAt!), "EEE M/d")}</div>}
+        <div className="font-semibold text-ink">{fmtTime(j.scheduledAt)}</div>
       </div>
       <div className="min-w-0 flex-1">
         <div className="truncate font-semibold">{j.customer.name}</div>
-        <div className="truncate text-sm text-slate-400">{v ? `${v.make} ${v.model}` : ""} · {j.lineItems[0]?.name}</div>
-        <div className="truncate text-xs text-slate-500">{j.address}</div>
+        <div className="truncate text-sm text-muted">{v ? `${v.make} ${v.model}` : ""} · {j.lineItems[0]?.name}</div>
+        <div className="truncate text-xs text-[#8f8f8f]">{j.address}</div>
       </div>
-      {j.status === "IN_PROGRESS" && <span className="chip bg-gold text-navy">Live</span>}
-      {j.status === "COMPLETED" && <span className="chip bg-emerald-500/20 text-emerald-300">Done</span>}
+      {j.status === "IN_PROGRESS" && <span className="chip bg-amber-50 text-amber-800">Live</span>}
+      {j.status === "COMPLETED" && <span className="chip bg-emerald-50 text-emerald-700">Done</span>}
     </Link>
   );
 }

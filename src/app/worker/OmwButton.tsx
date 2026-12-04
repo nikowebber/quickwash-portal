@@ -5,7 +5,7 @@ export function OmwButton({ jobId, href }: { jobId: string; href?: string }) {
   return (
     <button
       type="button"
-      className="w-full rounded-xl border border-sky/50 bg-sky/15 py-3 text-center text-sm text-sky"
+      className="w-full rounded-lg bg-ink py-3 text-center text-sm font-medium text-white"
       onClick={async () => {
         const fd = new FormData();
         fd.set("id", jobId);
