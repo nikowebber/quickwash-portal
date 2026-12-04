@@ -325,3 +325,42 @@ export function verifyWebhook(notificationUrl: string, rawBody: string, signatur
   const b = Buffer.from(signature);
   return a.length === b.length && timingSafeEqual(a, b);
 }
+
+/* ---------- Square app (Point of Sale API) and linking existing Square sales ---------- */
+
+type SqFullPayment = SqPayment & {
+  created_at: string; note?: string; receipt_url?: string; source_type?: string; customer_id?: string;
+  total_money?: { amount: number };
+};
+
+/** Turn a Square payment into the fields of our Payment row (amount without tip, tip, card, status). */
+export function linkedPaymentData(p: SqFullPayment) {
+  return { ...paymentData(p), amount: p.amount_money.amount, tip: p.tip_money?.amount ?? 0, paidAt: new Date(p.created_at), invoiceUrl: p.receipt_url ?? null };
+}
+
+/** A sale rung up in the Square app comes back as an order id; read its payments. */
+export async function paymentsForOrder(orderId: string) {
+  const { order } = await sq<{ order: { tenders?: { payment_id?: string }[] } }>(`/v2/orders/${orderId}`);
+  const ids = (order.tenders ?? []).map((t) => t.payment_id).filter((x): x is string => Boolean(x));
+  return Promise.all(ids.map(async (id) => (await sq<{ payment: SqFullPayment }>(`/v2/payments/${id}`)).payment));
+}
+
+export async function getSquarePayment(id: string) {
+  return (await sq<{ payment: SqFullPayment }>(`/v2/payments/${encodeURIComponent(id)}`)).payment;
+}
+
+/** Recent completed Square sales (newest first), for "Link Square sale to job". */
+export async function recentSquarePayments(days = 30) {
+  const begin = new Date(Date.now() - days * 864e5).toISOString();
+  const out: SqFullPayment[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < 3; page++) {
+    const qs = new URLSearchParams({ begin_time: begin, sort_order: "DESC", limit: "100" });
+    if (cursor) qs.set("cursor", cursor);
+    const r = await sq<{ payments?: SqFullPayment[]; cursor?: string }>(`/v2/payments?${qs}`);
+    out.push(...(r.payments ?? []));
+    cursor = r.cursor;
+    if (!cursor) break;
+  }
+  return out.filter((p) => p.status === "COMPLETED");
+}
