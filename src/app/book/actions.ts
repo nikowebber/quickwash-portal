@@ -1,4 +1,6 @@
 "use server";
+import { after } from "next/server";
+import { onNewBooking } from "@/lib/notify";
 import { getSettings } from "@/lib/settings";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -50,6 +52,10 @@ export async function submitBooking(input: BookingInput): Promise<{ ok: true; nu
   const customer = existing
     ? await db.customer.update({ where: { id: existing.id }, data: { email: existing.email ?? (b.email || null), address: existing.address ?? b.address } })
     : await db.customer.create({ data: { name: b.name, phone: b.phone, email: b.email || null, address: b.address, source: "Online booking" } });
+  // Booking with a phone number is the text opt-in (see the line under the phone field). Someone who texted STOP or was turned off stays off.
+  if (!existing || existing.smsConsent) {
+    await db.customer.update({ where: { id: customer.id }, data: { smsConsent: true, smsConsentAt: new Date(), smsConsentSource: "online booking" } });
+  }
   const vehicle = await db.vehicle.create({ data: { customerId: customer.id, year: b.year || null, make: b.make, model: b.model ?? "", color: b.color || null, size: b.size } });
   const large = b.size === "LARGE";
   const st = await getSettings();
@@ -75,5 +81,6 @@ export async function submitBooking(input: BookingInput): Promise<{ ok: true; nu
       checklist: { create: st.defaultChecklist.split("\n").map((x) => x.trim()).filter(Boolean).map((label, sort) => ({ label, sort })) },
     },
   });
+  after(() => onNewBooking(job.id));
   return { ok: true, number: job.number };
 }

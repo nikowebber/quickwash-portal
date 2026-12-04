@@ -18,6 +18,9 @@ import { StatusStepper } from "@/components/StatusStepper";
 import { TagBadges } from "@/components/Tags";
 import { jobTitle } from "@/components/JobCard";
 import { PaymentsTab } from "./PaymentsTab";
+import { TextAction } from "@/components/TextAction";
+import { textsLive } from "@/lib/sms";
+import type { TemplateKey } from "@/lib/messages";
 import {
   addAdjustment, addLineItem, deleteJob, removeAdjustment, saveLineItems, setJobStatus,
   setJobTags, updateJobNotes, updateJobSchedule,
@@ -61,6 +64,9 @@ export default async function JobPage({ params, searchParams }: { params: Promis
   const origin = `https://${h.get("host")}`;
   const ctx = { businessName: settings.businessName, customerName: c.name, scheduledAt: job.scheduledAt, total: money(t.due || t.total), link: `${origin}/i/${job.id}`, review: settings.reviewUrl };
   const tpl = templates(settings);
+  const live = textsLive() && Boolean(c.phone) && c.smsConsent;
+  const sentTexts = await db.textMessage.findMany({ where: { jobId: job.id, direction: "out" }, orderBy: { createdAt: "desc" }, take: 20 });
+  const lastSent = (kind: string) => sentTexts.find((m) => m.kind === kind && m.status !== "failed");
   const base = `/admin/jobs/${job.id}`;
   const sections = [
     { key: "overview", label: "Overview", href: base },
@@ -70,19 +76,19 @@ export default async function JobPage({ params, searchParams }: { params: Promis
   ];
   const groups = [...new Map(job.lineItems.map((l) => [l.vehicleId ?? "none", l.vehicle])).entries()];
   const texts = [
-    settings.msgScheduledOn && job.scheduledAt && { label: "Appointment scheduled", body: tpl.msgScheduled },
-    settings.reminderOn && job.scheduledAt && { label: "Appointment reminder", body: tpl.reminder },
-    settings.msgCompletedOn && job.status === "COMPLETED" && { label: "Job completed", body: tpl.msgCompleted },
-    settings.msgReviewOn && job.status === "COMPLETED" && c.reviewsOn && { label: "Rate/review request", body: tpl.msgReview },
-    job.status === "CANCELED" && { label: "Canceled", body: tpl.msgCanceled },
-  ].filter(Boolean) as { label: string; body: string }[];
+    settings.msgScheduledOn && job.scheduledAt && { label: "Appointment scheduled", key: "msgScheduled", kind: "scheduled", body: tpl.msgScheduled },
+    settings.reminderOn && job.scheduledAt && { label: "Appointment reminder", key: "reminder", kind: "reminder", body: tpl.reminder },
+    settings.msgCompletedOn && job.status === "COMPLETED" && { label: "Job completed", key: "msgCompleted", kind: "completed", body: tpl.msgCompleted },
+    settings.msgReviewOn && job.status === "COMPLETED" && c.reviewsOn && { label: "Rate/review request", key: "msgReview", kind: "review", body: tpl.msgReview },
+    job.status === "CANCELED" && { label: "Canceled", key: "msgCanceled", kind: "canceled", body: tpl.msgCanceled },
+  ].filter(Boolean) as { label: string; key: TemplateKey; kind: string; body: string }[];
 
   const menu = (
     <details className="relative">
       <summary className="list-none rounded-full p-2 hover:bg-slate-100" aria-label="More"><svg viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg></summary>
       <div className="absolute right-0 top-11 z-50 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white text-ink shadow-xl">
         <Link href={`/i/${job.id}`} target="_blank" className="flex items-center gap-3 border-b border-slate-100 px-4 py-3 hover:bg-slate-50"><Icon name="doc" className="h-5 w-5 text-slate-500" /> View {job.status === "QUOTE" ? "quote" : "invoice"}</Link>
-        {c.phone && <a href={smsHref(c.phone, fill(tpl.invoice, ctx))} className="flex items-center gap-3 border-b border-slate-100 px-4 py-3 hover:bg-slate-50"><Icon name="send" className="h-5 w-5 text-slate-500" /> Text {job.status === "QUOTE" ? "quote" : "invoice"} link</a>}
+        {c.phone && <TextAction live={live} href={smsHref(c.phone, fill(tpl.invoice, ctx))} jobId={job.id} tkey="invoice" body={fill(tpl.invoice, ctx)} to={c.name} className="flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3 hover:bg-slate-50"><Icon name="send" className="h-5 w-5 text-slate-500" /> Text {job.status === "QUOTE" ? "quote" : "invoice"} link</TextAction>}
         {job.status !== "CANCELED" ? (
           <form action={setJobStatus}><input type="hidden" name="id" value={job.id} /><input type="hidden" name="status" value="CANCELED" />
             <ConfirmButton message="Cancel this job?" className="flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3 text-left hover:bg-slate-50"><Icon name="close" className="h-5 w-5 text-slate-500" /> Cancel job</ConfirmButton></form>
@@ -121,7 +127,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
               <section className="card">
                 <div className="flex items-center gap-2 px-4 pb-2 pt-4">
                   <h2 className="h-card flex-1">Customer</h2>
-                  {c.phone && <a href={smsHref(c.phone, fill(tpl.onMyWay, ctx))} className="btn-text"><Icon name="send" className="h-5 w-5" /> On my way</a>}
+                  {c.phone && <TextAction live={live} href={smsHref(c.phone, fill(tpl.onMyWay, ctx))} jobId={job.id} tkey="onMyWay" body={fill(tpl.onMyWay, ctx)} to={c.name} className="btn-text"><Icon name="send" className="h-5 w-5" /> On my way</TextAction>}
                 </div>
                 <div className="flex items-center gap-2 border-b border-slate-100 px-4 py-2.5">
                   <Icon name="user" className="h-6 w-6 text-slate-500" />
@@ -190,7 +196,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                     <div className="flex gap-4 px-4 pt-3">
                       <div className="flex gap-3 self-start pt-1">
                         <Link href={`/i/${job.id}`} target="_blank" className="text-brand" aria-label="View PDF"><Icon name="download" className="h-6 w-6" /></Link>
-                        {c.phone && <a href={smsHref(c.phone, fill(tpl.invoice, ctx))} className="text-brand" aria-label="Text link"><Icon name="send" className="h-6 w-6" /></a>}
+                        {c.phone && <TextAction live={live} href={smsHref(c.phone, fill(tpl.invoice, ctx))} jobId={job.id} tkey="invoice" body={fill(tpl.invoice, ctx)} to={c.name} className="text-brand"><Icon name="send" className="h-6 w-6" /></TextAction>}
                       </div>
                       <div className="ml-auto w-full max-w-[260px] space-y-1.5 text-[15px]">
                         <Row label="Subtotal" value={money(t.subtotal)} />
@@ -329,12 +335,18 @@ export default async function JobPage({ params, searchParams }: { params: Promis
               {c.phone && texts.length > 0 && (
                 <section className="card">
                   <h2 className="h-card px-4 pb-2 pt-4">Messages</h2>
-                  {texts.map((m) => (
-                    <a key={m.label} href={smsHref(c.phone, fill(m.body, ctx))} className="flex items-center gap-3 border-t border-slate-100 px-4 py-3 text-[15px] hover:bg-slate-50">
-                      <Icon name="chat" className="h-5 w-5 text-slate-500" /><span className="flex-1">{m.label}</span><span className="btn-text">Send</span>
-                    </a>
-                  ))}
+                  {texts.map((m) => {
+                    const sent = lastSent(m.kind);
+                    return (
+                      <TextAction key={m.label} live={live} href={smsHref(c.phone, fill(m.body, ctx))} jobId={job.id} tkey={m.key} body={fill(m.body, ctx)} to={c.name} className="flex w-full items-center gap-3 border-t border-slate-100 px-4 py-3 text-[15px] hover:bg-slate-50">
+                        <Icon name="chat" className="h-5 w-5 text-slate-500" />
+                        <span className="flex-1">{m.label}{sent && <span className="block text-xs text-muted">Sent {fmtDate(sent.createdAt, "M/d")} {fmtTime(sent.createdAt)}</span>}</span>
+                        <span className="btn-text">{sent ? "Resend" : "Send"}</span>
+                      </TextAction>
+                    );
+                  })}
                   {!c.remindersOn && <p className="border-t border-slate-100 px-4 py-2 text-xs text-muted">This customer opted out of automated reminders.</p>}
+                  {textsLive() && !c.smsConsent && <p className="border-t border-slate-100 px-4 py-2 text-xs text-muted">Texts are off for this customer (they replied STOP or were turned off), so these open your phone&apos;s Messages app.</p>}
                 </section>
               )}
 

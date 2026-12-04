@@ -57,7 +57,7 @@ function newItems(p: string): Item[] {
   return base;
 }
 
-export function AdminShell({ name, business, logout, children }: { name: string; business: string; logout: () => Promise<void>; children: React.ReactNode }) {
+export function AdminShell({ name, business, logout, banner, children }: { name: string; business: string; logout: () => Promise<void>; banner?: React.ReactNode; children: React.ReactNode }) {
   const path = usePathname();
   const status = useSearchParams().get("status");
   const router = useRouter();
@@ -129,7 +129,7 @@ export function AdminShell({ name, business, logout, children }: { name: string;
         </header>
       )}
 
-      <main className={`mx-auto max-w-6xl px-3 pb-28 sm:px-4 md:px-6 md:pb-12 ${inDetail ? "pt-0 md:pt-0" : "pt-3 md:pt-6"}`}>{children}</main>
+      <main className={`mx-auto max-w-6xl px-3 pb-28 sm:px-4 md:px-6 md:pb-12 ${inDetail ? "pt-0 md:pt-0" : "pt-3 md:pt-6"}`}>{!inDetail && banner}{children}</main>
 
       {/* Phone tab bar */}
       <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-[#eaeaea] bg-white/95 backdrop-blur md:hidden">

@@ -12,6 +12,8 @@ import { Icon } from "@/components/Icon";
 import { Pipeline } from "@/components/Pipeline";
 import { JobRow } from "@/components/JobCard";
 import { TagBadges } from "@/components/Tags";
+import { CustomerTextBox } from "@/components/CustomerTextBox";
+import { textsLive } from "@/lib/sms";
 import { METHOD } from "../../jobs/[id]/PaymentsTab";
 import { deleteCustomer, deleteVehicle, saveCustomerInfo, saveVehicle, setCustomerStage } from "../../actions";
 
@@ -20,13 +22,15 @@ export const dynamic = "force-dynamic";
 export default async function CustomerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
   const { id } = await params;
   const { tab = "overview" } = await searchParams;
-  const [c, allTags] = await Promise.all([
+  const [c, allTags, texts] = await Promise.all([
     db.customer.findUnique({
       where: { id },
       include: { vehicles: true, tags: true, jobs: { include: jobInclude, orderBy: [{ number: "desc" }] } },
     }),
     db.tag.findMany({ orderBy: [{ sort: "asc" }, { name: "asc" }] }),
+    db.textMessage.findMany({ where: { customerId: id }, orderBy: { createdAt: "desc" }, take: 50 }),
   ]);
+  const live = textsLive() && Boolean(c?.phone) && Boolean(c?.smsConsent);
   if (!c) notFound();
   const payments = c.jobs.flatMap((j) => j.payments.map((p) => ({ ...p, jobNumber: j.number, jobId: j.id }))).sort((a, b) => +b.paidAt - +a.paidAt);
   const spent = payments.filter(isSettled).reduce((s, p) => s + p.amount - p.refunded, 0);
@@ -37,6 +41,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
     { key: "vehicles", label: "Vehicles", href: `${base}?tab=vehicles`, count: c.vehicles.length },
     { key: "jobs", label: "Jobs", href: `${base}?tab=jobs`, count: c.jobs.length },
     { key: "payments", label: "Payments", href: `${base}?tab=payments`, count: payments.length },
+    ...(texts.length || live ? [{ key: "texts", label: "Texts", href: `${base}?tab=texts`, count: texts.length }] : []),
   ];
 
   return (
@@ -78,6 +83,8 @@ export default async function CustomerPage({ params, searchParams }: { params: P
                   <div className="border-b border-slate-100 py-2.5"><div className="mb-1 text-[13px] text-muted">Tags</div>{c.tags.length ? <TagBadges tags={c.tags} /> : <span className="text-muted">None</span>}</div>
                   <FlagRow label="Tax exempt" on={c.taxExempt} />
                   <FlagRow label="Receive automated reminders" on={c.remindersOn} />
+                  <FlagRow label="Gets texts" on={c.smsConsent} />
+                  {c.smsConsentAt && <p className="-mt-1 pb-2 text-xs text-muted">{c.smsConsent ? "On since" : "Off since"} {fmtDate(c.smsConsentAt, "M/d/yy")}{c.smsConsentSource ? ` (${c.smsConsentSource})` : ""}</p>}
                   <FlagRow label="Receive exclusive offers and news" on={c.offersOn} />
                   <FlagRow label="Receive rate/review requests" on={c.reviewsOn} />
                 </>
@@ -106,6 +113,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
                   </div>
                   <Toggle name="taxExempt" label="Tax exempt" defaultChecked={c.taxExempt} />
                   <Toggle name="remindersOn" label="Receive automated reminders" defaultChecked={c.remindersOn} />
+                  <Toggle name="smsConsent" label="Gets texts" hint="Turn off if the customer doesn't want texts. Replying STOP turns this off by itself." defaultChecked={c.smsConsent} />
                   <Toggle name="offersOn" label="Receive exclusive offers and news" defaultChecked={c.offersOn} />
                   <Toggle name="reviewsOn" label="Receive rate/review requests" defaultChecked={c.reviewsOn} />
                 </>
@@ -173,6 +181,27 @@ export default async function CustomerPage({ params, searchParams }: { params: P
       {tab === "jobs" && (
         <div className="card mx-auto max-w-5xl overflow-hidden">
           {c.jobs.length ? c.jobs.map((j) => <JobRow key={j.id} job={j} href={`/admin/jobs/${j.id}`} />) : <p className="px-4 py-10 text-center text-sm text-muted">No jobs yet.</p>}
+        </div>
+      )}
+
+      {tab === "texts" && (
+        <div className="card mx-auto max-w-3xl overflow-hidden">
+          {live && <CustomerTextBox customerId={c.id} />}
+          {texts.length === 0 && <p className="px-4 py-8 text-center text-sm text-muted">No texts yet.</p>}
+          <ul className="space-y-2 p-4">
+            {texts.map((m) => (
+              <li key={m.id} className={`flex ${m.direction === "in" ? "justify-start" : "justify-end"}`}>
+                <div className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-[15px] ${m.direction === "in" ? "bg-slate-100 text-ink" : "bg-ink text-white"}`}>
+                  <p className="whitespace-pre-wrap">{m.body}</p>
+                  <p className={`mt-1 text-[11px] ${m.direction === "in" ? "text-muted" : "text-white/60"}`}>
+                    {fmtDate(m.createdAt, "M/d")} {fmtTime(m.createdAt)}
+                    {m.direction === "out" && ` · ${m.status === "failed" ? "Failed" : m.status === "delivered" ? "Delivered" : "Sent"}`}
+                  </p>
+                  {m.status === "failed" && m.error && <p className="mt-0.5 text-[11px] text-rose-300">{m.error}</p>}
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

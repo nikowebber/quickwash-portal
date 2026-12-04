@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState, useTransition } from "react";
+import { SMS_CONSENT_TEXT, SMS_TERMS_PATH } from "@/lib/consent";
 import { addDays, format } from "date-fns";
 import { moneyShort as money } from "@/lib/format";
 import { minsLabel } from "@/lib/time";
@@ -7,7 +8,7 @@ import { getSlots, submitBooking } from "./actions";
 
 type Svc = { id: string; name: string; description: string | null; priceStandard: number; priceLarge: number | null; isPackage: boolean; durationMins: number };
 
-export function BookingFlow({ services, today, daysOut, openDays, phone }: { services: Svc[]; today: string; daysOut: number; openDays: number[]; phone: string }) {
+export function BookingFlow({ services, today, daysOut, openDays, phone, business = "Quickwash" }: { services: Svc[]; today: string; daysOut: number; openDays: number[]; phone: string; business?: string }) {
   const packages = services.filter((s) => s.isPackage);
   const addons = services.filter((s) => !s.isPackage);
   const [pkg, setPkg] = useState<string>("");
@@ -133,7 +134,10 @@ export function BookingFlow({ services, today, daysOut, openDays, phone }: { ser
         <Step n={4} title="Your details">
           <form action={submit} className="grid gap-3 sm:grid-cols-2">
             <input name="name" required placeholder="Full name *" className="input" autoComplete="name" />
-            <input name="phone" required type="tel" placeholder="Mobile phone *" className="input" autoComplete="tel" />
+            <div>
+              <input name="phone" required type="tel" placeholder="Mobile phone *" className="input w-full" autoComplete="tel" />
+              <p className="mt-1 px-1 text-[11px] leading-snug text-slate-400">{SMS_CONSENT_TEXT(business)} <a href={SMS_TERMS_PATH} target="_blank" className="underline">SMS Terms &amp; Privacy</a></p>
+            </div>
             <input name="email" type="email" placeholder="Email" className="input sm:col-span-2" autoComplete="email" />
             <input name="address" required placeholder="Where should we come? (street, town) *" className="input sm:col-span-2" autoComplete="street-address" />
             <div className="grid grid-cols-4 gap-2 sm:col-span-2">

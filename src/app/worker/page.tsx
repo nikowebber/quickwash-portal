@@ -6,6 +6,8 @@ import { fmtTime, fromLocal, localDay, money, toLocal } from "@/lib/format";
 import { jobInclude, jobTotals } from "@/lib/jobs";
 import { Logo } from "@/components/Logo";
 import { logout } from "../login/actions";
+import { pushConfig } from "@/lib/push";
+import { PushBanner, PushCard } from "@/components/PushSetup";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +41,8 @@ export default async function WorkerHome() {
         </div>
       </header>
 
+      <PushBanner publicKey={pushConfig().publicKey} />
+
       <div className="grid grid-cols-2 gap-3">
         <Tile label="This month" value={money(earned)} />
         <Tile label="Jobs done" value={String(monthDone.length)} />
@@ -64,6 +68,12 @@ export default async function WorkerHome() {
 
       <h2 className="mb-2 mt-6 text-xs font-medium text-muted">Coming up</h2>
       {upcoming.length ? <div className="space-y-2">{upcoming.map((j) => <WJob key={j.id} j={j} showDay />)}</div> : <Empty text="Nothing scheduled yet." />}
+
+      <h2 className="mb-2 mt-6 text-xs font-medium text-muted">Alerts</h2>
+      <div className="rounded-lg border border-[#eaeaea] bg-white p-4">
+        <p className="mb-2 text-sm text-muted">Get a ping when you&apos;re given a job, or one is moved or canceled.</p>
+        <PushCard publicKey={pushConfig().publicKey} isOwner={s.role === "OWNER"} />
+      </div>
 
       <div className="mt-10 flex justify-center opacity-40"><Logo className="h-4" /></div>
     </div>

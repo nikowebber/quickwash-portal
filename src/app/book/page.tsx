@@ -30,7 +30,9 @@ export default async function BookPage() {
           daysOut={st.bookingDaysOut}
           openDays={st.openDays.split(",").map(Number)}
           phone={st.phone}
+          business={st.businessName}
         />
+        <p className="mt-6 text-center text-xs text-slate-400"><a href="/sms-terms" className="underline">SMS Terms &amp; Privacy</a></p>
       </main>
     </div>
   );

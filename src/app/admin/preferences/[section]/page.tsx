@@ -12,6 +12,11 @@ import {
   deleteFeeDiscount, deleteTag, deleteTaxRate, saveFeeDiscount, savePrefs, saveTag, saveTaxRate, uploadLogo,
 } from "../../actions";
 import { PREF_SECTIONS } from "../sections";
+import { requireOwner } from "@/lib/auth";
+import { pushConfig } from "@/lib/push";
+import { savePushPrefs } from "@/lib/pushActions";
+import { smsConfig } from "@/lib/sms";
+import { PushCard } from "@/components/PushSetup";
 
 export const dynamic = "force-dynamic";
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -35,6 +40,7 @@ export default async function PrefSection({ params }: { params: Promise<{ sectio
         {section === "branding" && <Branding s={s} />}
         {section === "calendar" && <Calendar s={s} />}
         {section === "job" && <Job s={s} t={t} />}
+        {section === "notifications" && <Notifications s={s} />}
         {section === "proposal" && <Proposal s={s} t={t} />}
         {section === "payment" && <Payment s={s} />}
         {section === "tags" && <Tags />}
@@ -154,7 +160,7 @@ function Calendar({ s }: { s: S }) {
 function Template({ name, label, value, on, onName }: { name: string; label: string; value: string; on?: boolean; onName?: string }) {
   return (
     <div className="space-y-2 border-b border-slate-100 pb-4 last:border-0">
-      {onName ? <Toggle name={onName} label={label} hint="Shows a one-tap Send on the job" defaultChecked={on} /> : <div className="text-[15px] font-medium">{label}</div>}
+      {onName ? <Toggle name={onName} label={label} hint={smsConfig().configured ? "Sent automatically" : "Shows a one-tap Send on the job"} defaultChecked={on} /> : <div className="text-[15px] font-medium">{label}</div>}
       <Field label="Message"><textarea name={name} rows={3} defaultValue={value} /></Field>
     </div>
   );
@@ -438,5 +444,56 @@ function Urls({ s }: { s: S }) {
         {social.map(([k, l, v]) => <Field key={k} label={l}><input name={k} inputMode="url" defaultValue={v} placeholder="https://" /></Field>)}
       </>}
     />
+  );
+}
+
+const PUSH_PREFS = [
+  { key: "pushBookings", label: "New online bookings" },
+  { key: "pushSchedule", label: "Jobs assigned to me, moved or canceled" },
+  { key: "pushCrew", label: "Crew is on the way, started or finished" },
+  { key: "pushPayments", label: "Payments received" },
+  { key: "pushTexts", label: "Customer texted back" },
+] as const;
+
+async function Notifications({ s }: { s: S }) {
+  const me = await requireOwner();
+  const user = await db.user.findUniqueOrThrow({ where: { id: me.uid }, include: { pushSubs: { orderBy: { createdAt: "desc" } } } });
+  const push = pushConfig();
+  const sms = smsConfig();
+  return (
+    <>
+      <section className="card px-4 pb-4 pt-4">
+        <h2 className="h-card mb-1">Push alerts on this phone</h2>
+        <p className="mb-3 text-sm text-muted">Free alerts from the Quickwash home-screen app, like Urable had. Turn them on on each phone or computer you use.</p>
+        <PushCard publicKey={push.publicKey} isOwner />
+        {user.pushSubs.length > 0 && (
+          <div className="mt-3 border-t border-slate-100 pt-2 text-sm text-muted">
+            Getting alerts on: {user.pushSubs.map((d) => d.device || "Device").join(", ")}
+          </div>
+        )}
+      </section>
+      <EditCard
+        title="Alert me about"
+        action={savePushPrefs}
+        view={<>{PUSH_PREFS.map((p) => <FlagRow key={p.key} label={p.label} on={user[p.key]} />)}</>}
+        form={<>{PUSH_PREFS.map((p) => (
+          <div key={p.key}><input type="hidden" name={`has_${p.key}`} value="1" /><Toggle name={p.key} label={p.label} defaultChecked={user[p.key]} /></div>
+        ))}</>}
+      />
+      <EditCard
+        title="Customer texts"
+        action={savePrefs}
+        hint={sms.configured ? undefined : "Texts open your phone's Messages app until Twilio is set up under Integrations."}
+        view={<>
+          <InfoRow label="Texting">{sms.configured ? "Twilio connected" : "Not set up yet"}</InfoRow>
+          <FlagRow label="Send switched-on messages automatically" on={s.autoTexts} />
+          <p className="pt-2 text-sm text-muted">Which messages go out (Job Scheduled, Job Reminder the day before, Job Completed, Rate/Review) is set under <Link href="/admin/preferences/job" className="text-brand underline">Job › Reminders</Link>. Customers with reminders turned off never get automatic texts.</p>
+        </>}
+        form={<>
+          <Bools names={["autoTexts"]} />
+          <Toggle name="autoTexts" label="Send switched-on messages automatically" hint="Only once Twilio is set up. Turn off to send every text by hand." defaultChecked={s.autoTexts} />
+        </>}
+      />
+    </>
   );
 }
