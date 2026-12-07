@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { db } from "@/lib/db";
 import { fmtDate, fmtTime } from "@/lib/format";
 import { storeReady, KEEP, listBackups } from "@/lib/backupStore";
@@ -19,7 +20,7 @@ export default async function BackupsPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="mx-auto max-w-3xl space-y-3">
-      <h1 className="page-title px-1">Backups</h1>
+      <h1 className="page-title px-1">Backups &amp; Imports</h1>
       <p className="px-1 text-sm text-muted">A copy of all your customers, vehicles, jobs, payments and settings. The spreadsheets open in Excel, Numbers or Google Sheets.</p>
       {err && <div className="rounded-md bg-rose-50 px-4 py-3 text-sm text-rose-700">{err}</div>}
       {saved && <div className="rounded-md bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Backup saved.</div>}
@@ -66,6 +67,12 @@ export default async function BackupsPage({ searchParams }: { searchParams: Prom
             </>
           )}
         </div>
+      </section>
+
+      <section className="card p-4">
+        <h2 className="h-card">Import from Urable</h2>
+        <p className="mt-1 text-sm text-muted">Bring customers, vehicles, jobs, crew and payments over from Urable&apos;s Customers and Jobs exports. You see a preview first, and it&apos;s safe to run again.</p>
+        <Link href="/admin/import" className="btn-ghost mt-3">Open import</Link>
       </section>
     </div>
   );

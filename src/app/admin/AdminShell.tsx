@@ -36,8 +36,7 @@ const GROUPS: { title?: string; items: Item[] }[] = [
     items: [
       { href: "/admin/preferences", label: "Preferences", icon: "sliders" },
       { href: "/admin/integrations", label: "Integrations", icon: "card" },
-      { href: "/admin/backups", label: "Backups", icon: "doc" },
-      { href: "/admin/import", label: "Import from Urable", icon: "customers" },
+      { href: "/admin/backups", label: "Backups & Imports", icon: "doc", match: (p) => p.startsWith("/admin/backups") || p.startsWith("/admin/import") },
     ],
   },
 ];
