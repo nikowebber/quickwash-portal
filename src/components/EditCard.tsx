@@ -25,7 +25,7 @@ export function EditCard({
   const router = useRouter();
 
   const header = (
-    <div className="flex items-center gap-2 px-4 pb-2 pt-3.5">
+    <div className="card-head mb-1 flex items-center gap-2 px-4 py-2.5">
       <h2 className="h-card flex-1">{title}{editing && hint ? <span className="ml-1.5 text-xs font-normal text-muted">{hint}</span> : null}</h2>
       {!editing && right}
       {editing ? (
@@ -77,8 +77,8 @@ export function EditCard({
 export function InfoRow({ label, children, border = true }: { label: string; children: React.ReactNode; border?: boolean }) {
   return (
     <div className={`py-2.5 ${border ? "border-b border-slate-100 last:border-0" : ""}`}>
-      <div className="text-xs font-medium text-muted">{label}</div>
-      <div className="mt-0.5 whitespace-pre-line text-[15px] text-ink">{children || <span className="text-muted">None</span>}</div>
+      <div className="kv-label">{label}</div>
+      <div className="kv-value mt-0.5 whitespace-pre-line">{children || <span className="text-muted">None</span>}</div>
     </div>
   );
 }
