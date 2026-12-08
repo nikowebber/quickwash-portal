@@ -43,6 +43,7 @@ const ADMIN: Group = {
     { href: "/admin/team", title: "Team" },
     { href: "/admin/payments", title: "Payments" },
     { href: "/admin/payouts", title: "Payouts", note: "What each crew member is owed, mark payouts paid" },
+    { href: "/admin/reports", title: "Reports", note: "Jobs, pipeline, payments, services, customers and employees, with CSV export" },
     { href: "/admin/coupons", title: "Coupons" },
     { href: "/admin/search", title: "Search" },
     { href: "/admin/preferences", title: "Preferences" },
