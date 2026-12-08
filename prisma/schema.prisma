@@ -45,6 +45,7 @@ model User {
   pushSubs     PushSubscription[]
   loginLinks   LoginLink[]
   payouts      Payout[]
+  checkedItems ChecklistItem[]
   // Which phone alerts this person gets (Preferences > Notifications)
   pushBookings Boolean  @default(true) // new online bookings
   pushSchedule Boolean  @default(true) // jobs assigned, moved or canceled
@@ -209,6 +210,8 @@ model Job {
   payments    Payment[]
   notes       JobNote[]
   checklist   ChecklistItem[]
+  // Equipment checklist must be fully checked before the job can be marked Completed (Urable's "Required")
+  checklistRequired Boolean   @default(false)
   photos      JobPhoto[]
   texts       TextMessage[]
 }
@@ -303,13 +306,21 @@ model JobNote {
   createdAt DateTime @default(now())
 }
 
+/// One line of a job's equipment checklist (copied from Preferences > Job when the job is made).
 model ChecklistItem {
-  id     String  @id @default(cuid())
-  jobId  String
-  job    Job     @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  label  String
-  done   Boolean @default(false)
-  sort   Int     @default(0)
+  id       String    @id @default(cuid())
+  jobId    String
+  job      Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  label    String
+  indent   Int       @default(0) // 1 = sub-item under the line above (e.g. the cords under "Extension cords")
+  done     Boolean   @default(false)
+  sort     Int       @default(0)
+  // Who checked it off and when, like Urable's stamp
+  doneAt   DateTime?
+  doneById String?
+  doneBy   User?     @relation(fields: [doneById], references: [id], onDelete: SetNull)
+
+  @@index([jobId])
 }
 
 model Settings {
@@ -373,7 +384,9 @@ model Settings {
   tiktokUrl     String @default("")
   yelpUrl       String @default("")
   googleUrl     String @default("")
-  defaultChecklist String @default("Walkaround photos (before)\nPre-rinse & wheels\nFoam & contact wash\nDry & protect\nInterior vacuum & wipe\nGlass inside & out\nWalkaround photos (after)\nCustomer walkthrough")
+  // Equipment checklist copied onto every new job. One item per line; a line starting with "-" is a sub-item.
+  defaultChecklist String @default("Extension cords\n- 50’ orange striped\n- 10’ yellow (for vacuum)\n- 15’ yellow w/ 3 outlet split\nAir Hose\nWater Hose (2)\nTool Box\n- Fresh rags (5 kirkland)\n- Drill & charged battery w/ brushes\n- Tornador\n- Air gun\n- Paint brushes\n- Scrub pads (1-2)\n- Picks\n- Biz Cards & Loyalty Cards\nAdvanced Auto Parts bucket\n- Gritgard\n- White hand mit\n- Green extended mit w/ pole\nAir Tools Air Compressor\nPressure washer w/ nozzle tip (attached to pressure washer)\nChemical Caddy\n- Xpress interior\n- Bug & tar remover\n- Wheel & Tire cleaner (Adam’s or Dark Fury)\n- Iron Remover\n- All purpose cleaner (APC)\n- GUF (floor mat dressing)\n- P&S Carpet Bomber & P&S Terminator\n- Tire shine (paint sprayer)\n- PH neutral contact wash w/ foam cannon (Adam’s Mega Foam)\n- Sprayway Glass Cleaner\n- Pre-wash (APC) foam cannon\n- Sealant foam cannon (Koch Chemie SO03)\nDrying towels (2-3)\nLeaf blower & charged battery\nLadder\nQuickwash Sign")
+  checklistRequired Boolean @default(false) // new jobs start with the checklist marked Required
 }
 
 model JobPhoto {

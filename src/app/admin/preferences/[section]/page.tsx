@@ -17,6 +17,8 @@ import { pushConfig } from "@/lib/push";
 import { savePushPrefs } from "@/lib/pushActions";
 import { smsConfig } from "@/lib/sms";
 import { PushCard } from "@/components/PushSetup";
+import { ChecklistEditor } from "@/components/ChecklistEditor";
+import { parseChecklist } from "@/lib/checklist";
 
 export const dynamic = "force-dynamic";
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -236,11 +238,23 @@ async function Job({ s, t }: { s: S; t: T }) {
         </details>
       </section>
       <EditCard
-        title="Job checklist"
-        hint="(one step per line)"
+        title="Equipment checklist"
+        hint="(copied onto every new job; change it per job on the job page)"
         action={savePrefs}
-        view={<ol className="list-decimal space-y-1 pl-5 text-[15px]">{s.defaultChecklist.split("\n").filter((l) => l.trim()).map((l, i) => <li key={i}>{l}</li>)}</ol>}
-        form={<Field label="Steps for new jobs"><textarea name="defaultChecklist" rows={10} defaultValue={s.defaultChecklist} /></Field>}
+        view={<>
+          <FlagRow label="Required on new jobs" on={s.checklistRequired} />
+          <ul className="mt-1 text-[15px]">
+            {parseChecklist(s.defaultChecklist).map((l, i) => (
+              <li key={i} className={`border-b border-slate-100 py-1.5 last:border-0 ${l.indent ? "pl-6 text-[#3f3f46]" : "font-semibold text-[#09090b]"}`}>{l.indent ? "↳ " : ""}{l.label}</li>
+            ))}
+          </ul>
+          {!parseChecklist(s.defaultChecklist).length && <p className="py-2 text-[15px] text-muted">No default checklist. New jobs start without one.</p>}
+        </>}
+        form={<>
+          <Bools names={["checklistRequired"]} />
+          <Toggle name="checklistRequired" label="Required on new jobs" hint="The crew can't complete a job until every item is checked. Whoever makes the job can switch this per job." defaultChecked={s.checklistRequired} />
+          <ChecklistEditor name="defaultChecklist" format="text" initial={parseChecklist(s.defaultChecklist)} />
+        </>}
       />
     </>
   );
