@@ -51,7 +51,7 @@ const ADMIN: Group = {
     { href: "/admin/backups", title: "Backups & Imports", note: "Download everything, daily backups" },
     { href: "/admin/import", title: "Import from Urable", note: "Inside Backups & Imports" },
   ],
-  examples: ["A job: /admin/jobs/…", "A customer: /admin/customers/…", "A service: /admin/services/…", "A team member: /admin/team/…", "One person's payouts: /admin/payouts/…"],
+  examples: ["A job: /admin/jobs/…", "A job's inspection: /admin/jobs/…/inspections/…", "A customer: /admin/customers/…", "A service: /admin/services/…", "A team member: /admin/team/…", "One person's payouts: /admin/payouts/…"],
 };
 
 const CREW: Group = {
@@ -61,7 +61,7 @@ const CREW: Group = {
     { href: "/worker", title: "Crew home", note: "Today's jobs for the signed-in crew member" },
     { href: "/worker/earnings", title: "My earnings", note: "What the signed-in crew member has earned and is owed" },
   ],
-  examples: ["A crew job: /worker/jobs/…"],
+  examples: ["A crew job: /worker/jobs/…", "A crew job's inspection: /worker/jobs/…/inspections/…"],
 };
 
 export default async function AllPages() {

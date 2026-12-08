@@ -1,38 +1,16 @@
 import "server-only";
 import { backupName, buildBackup } from "./backup";
 
+import { ensureBucket as ensure, json, sb, storeReady } from "./storage";
+
 /**
  * Daily backups kept in a private bucket in the portal's own Supabase project (Storage, free tier: 1 GB).
  * A backup without photos is a few hundred KB at most, so 30 of them stay far under the free limit.
- * Needs SUPABASE_SERVICE_ROLE_KEY (Supabase > Project Settings > API keys > secret / service_role).
- * The project URL is worked out from DATABASE_URL (pooler user "postgres.<project-ref>"), or set SUPABASE_URL.
+ * Photos are already in Storage (see photoStore.ts), so they aren't copied into the nightly file.
  */
 const BUCKET = "backups";
 export const KEEP = 30;
-
-function cfg() {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ?? "";
-  let url = process.env.SUPABASE_URL?.trim().replace(/\/$/, "") ?? "";
-  if (!url) {
-    const ref = process.env.DATABASE_URL?.match(/\/\/postgres\.([a-z0-9]+)[:@]/)?.[1] ?? process.env.DATABASE_URL?.match(/@db\.([a-z0-9]+)\.supabase\.co/)?.[1];
-    if (ref) url = `https://${ref}.supabase.co`;
-  }
-  return { url, key };
-}
-
-export const storeReady = () => { const c = cfg(); return Boolean(c.url && c.key); };
-
-async function sb(path: string, init: RequestInit = {}) {
-  const { url, key } = cfg();
-  const res = await fetch(`${url}/storage/v1${path}`, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, ...init.headers }, cache: "no-store" });
-  if (!res.ok) {
-    const body = await res.text().catch(() => "");
-    throw new Error(`Supabase Storage ${res.status}: ${body.slice(0, 200)}`);
-  }
-  return res;
-}
-
-const json = (body: unknown) => ({ method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
+export { storeReady };
 
 export type StoredBackup = { pathname: string; uploadedAt: Date; size: number };
 
@@ -50,11 +28,7 @@ export async function listBackups(): Promise<StoredBackup[]> {
     .sort((a, b) => b.uploadedAt.getTime() - a.uploadedAt.getTime());
 }
 
-async function ensureBucket() {
-  try { await sb(`/bucket/${BUCKET}`); } catch {
-    await sb("/bucket", json({ id: BUCKET, name: BUCKET, public: false }));
-  }
-}
+const ensureBucket = () => ensure(BUCKET);
 
 export async function saveBackup() {
   await ensureBucket();
