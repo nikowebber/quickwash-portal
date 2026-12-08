@@ -4,6 +4,7 @@ import { fmtDate, fmtTime, money } from "./format";
 import { jobInclude, jobTotals } from "./jobs";
 import { firstName } from "./links";
 import { fill, templates, type TemplateKey } from "./messages";
+import { autoOn, reminderFor, type ReminderKey } from "./reminders";
 import { pushToUsers, type PushMessage } from "./push";
 import { getSettings } from "./settings";
 import { appOrigin, sendText, textsLive } from "./sms";
@@ -52,17 +53,22 @@ export async function jobText(job: LoadedJob, key: TemplateKey) {
   });
 }
 
-/** Automatic texts only go out when Twilio is live, the owner left them on, and the customer didn't opt out. */
-async function autoText(job: LoadedJob, key: TemplateKey, kind: string) {
+/**
+ * Automatic texts only go out when texting is live, the owner left automatic sending on, the reminder's
+ * Automatic Deployment is on (the job's own switch, else the default in Preferences), and the customer didn't opt out.
+ */
+async function autoText(job: LoadedJob, key: ReminderKey, kind: string) {
   if (!textsLive() || !job.customer.phone) return;
   const st = await getSettings();
-  if (!st.autoTexts) return;
-  const on: Partial<Record<TemplateKey, boolean>> = {
-    msgScheduled: st.msgScheduledOn, reminder: st.reminderOn, msgCompleted: st.msgCompletedOn,
-    msgReview: st.msgReviewOn && job.customer.reviewsOn,
-  };
-  if (!on[key] || !job.customer.remindersOn) return;
+  if (!st.autoTexts || !willAutoSend(job, key, st)) return;
   await sendText({ to: job.customer.phone, body: await jobText(job, key), kind, customerId: job.customerId, jobId: job.id });
+}
+
+type Settings = Awaited<ReturnType<typeof getSettings>>;
+function willAutoSend(job: LoadedJob, key: ReminderKey, st: Settings) {
+  const r = reminderFor(key);
+  if (!r || !autoOn(r, st, job) || !job.customer.remindersOn) return false;
+  return key !== "msgReview" || job.customer.reviewsOn;
 }
 
 /* ---------- events ---------- */
@@ -163,7 +169,7 @@ export function onTextReceived(messageId: string) {
 export async function sendDueReminders(now = new Date()) {
   if (!textsLive()) return { sent: 0, skipped: "texts not set up" };
   const st = await getSettings();
-  if (!st.autoTexts || !st.reminderOn) return { sent: 0, skipped: "reminders switched off" };
+  if (!st.autoTexts) return { sent: 0, skipped: "automatic texts switched off" };
   const { fromLocal, localDay } = await import("./format");
   const tomorrow = localDay(new Date(now.getTime() + 24 * 3600 * 1000));
   const jobs = await db.job.findMany({
@@ -172,7 +178,8 @@ export async function sendDueReminders(now = new Date()) {
   });
   let sent = 0;
   for (const j of jobs) {
-    if (!j.customer.phone || !j.customer.remindersOn) continue;
+    // Each job follows its own Automatic Deployment switch, or the default when it has none.
+    if (!j.customer.phone || !willAutoSend(j, "reminder", st)) continue;
     const already = await db.textMessage.findFirst({ where: { jobId: j.id, kind: "reminder", status: { not: "failed" }, createdAt: { gte: new Date(now.getTime() - 36 * 3600 * 1000) } } });
     if (already) continue;
     const r = await sendText({ to: j.customer.phone, body: await jobText(j, "reminder"), kind: "reminder", customerId: j.customerId, jobId: j.id });

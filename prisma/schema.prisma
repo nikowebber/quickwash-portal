@@ -193,6 +193,11 @@ model Job {
   startedAt   DateTime?
   completedAt DateTime?
   onMyWayAt   DateTime?
+  // Per-job "Automatic Deployment" overrides for each reminder (null = follow Preferences › Job › Reminders)
+  autoScheduled Boolean?
+  autoReminder  Boolean?
+  autoCompleted Boolean?
+  autoReview    Boolean?
   discount    Int             @default(0) // cents
   taxRate     Int             @default(0) // basis points
   customerNotes String?
