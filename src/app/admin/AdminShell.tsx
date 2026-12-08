@@ -21,6 +21,7 @@ const GROUPS: { title?: string; items: Item[] }[] = [
       { href: "/admin/customers", label: "Customers", icon: "customers" },
       { href: "/admin/payments", label: "Payments", icon: "money" },
       { href: "/admin/payouts", label: "Payouts", icon: "percent" },
+      { href: "/admin/reports", label: "Reports", icon: "chart" },
     ],
   },
   {
