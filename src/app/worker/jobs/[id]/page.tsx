@@ -13,12 +13,16 @@ import { textsLive } from "@/lib/sms";
 import { PhotoUploader } from "@/components/PhotoUploader";
 import { InspectionSummary, inspectionSummarySelect } from "@/components/InspectionView";
 import { startInspection } from "@/lib/inspections";
-import { addNote, toggleChecklist, workerStatus } from "../../actions";
+import { addNote, setChecklistItem, workerStatus } from "../../actions";
+import { JobChecklist } from "@/components/JobChecklist";
+import { checkItems, checklistInclude } from "@/lib/checklistView";
+import { checklistBlockMessage } from "@/lib/checklist";
 
 export const dynamic = "force-dynamic";
 
-export default async function WorkerJob({ params }: { params: Promise<{ id: string }> }) {
+export default async function WorkerJob({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ err?: string }> }) {
   const { id } = await params;
+  const { err } = await searchParams;
   const s = await requireUser();
   const job = await db.job.findUnique({
     where: { id },
@@ -28,7 +32,7 @@ export default async function WorkerJob({ params }: { params: Promise<{ id: stri
       payments: true,
       adjustments: true,
       assignments: { include: { user: true } },
-      checklist: { orderBy: { sort: "asc" } },
+      checklist: checklistInclude,
       notes: { include: { author: true }, orderBy: { createdAt: "desc" } },
       photos: { select: { id: true, kind: true }, orderBy: { createdAt: "asc" } },
       inspections: inspectionSummarySelect,
@@ -41,13 +45,16 @@ export default async function WorkerJob({ params }: { params: Promise<{ id: stri
   const myShare = split.shares.find((x) => x.userId === s.uid);
   const c = job.customer;
   const done = job.checklist.filter((i) => i.done).length;
-  const pct = job.checklist.length ? Math.round((done / job.checklist.length) * 100) : 0;
+  const left = job.checklist.length - done;
+  const blocked = job.checklistRequired && left > 0;
+  const me = s.name.split(" ")[0] || "You";
   const omwText = fill(templates(settings).onMyWay, { businessName: settings.businessName, customerName: c.name, scheduledAt: job.scheduledAt });
   const vehicles = [...new Map(job.lineItems.filter((l) => l.vehicle).map((l) => [l.vehicle!.id, l.vehicle!])).values()];
 
   return (
-    <div className="mx-auto max-w-xl space-y-4 px-4 pb-28 pt-4">
+    <div className="mx-auto max-w-xl space-y-4 px-4 pb-36 pt-4">
       <Link href="/worker" className="text-sm text-muted">← My jobs</Link>
+      {err && blocked && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{checklistBlockMessage(left)}</p>}
       <div>
         <div className="text-sm text-muted">{fmtDate(job.scheduledAt, "EEEE, MMM d")} · {fmtTime(job.scheduledAt)}</div>
         <h1 className="text-2xl font-semibold tracking-tight">{c.name}</h1>
@@ -116,26 +123,21 @@ export default async function WorkerJob({ params }: { params: Promise<{ id: stri
         </div>
       </section>
 
-      <section className="rounded-lg border border-[#eaeaea] bg-white p-4">
-        <div className="flex items-center justify-between">
-          <div className="text-xs font-medium text-muted">Checklist</div>
-          <div className="text-xs text-muted">{pct}% done</div>
-        </div>
-        <div className="mt-2 h-1.5 rounded-full bg-[#eaeaea]"><div className="h-1.5 rounded-full bg-ink" style={{ width: `${pct}%` }} /></div>
-        <ul className="mt-3 space-y-1">
-          {job.checklist.map((i) => (
-            <li key={i.id}>
-              <form action={toggleChecklist}>
-                <input type="hidden" name="id" value={i.id} />
-                <button className={`flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left ${i.done ? "text-[#8f8f8f] line-through" : ""}`}>
-                  <span className={`flex h-5 w-5 items-center justify-center rounded border ${i.done ? "border-ink bg-ink text-white" : "border-[#d4d4d4] bg-white"}`}>{i.done ? "✓" : ""}</span>
-                  {i.label}
-                </button>
-              </form>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {job.checklist.length > 0 && (
+        <section id="checklist" className="overflow-hidden rounded-lg border border-[#d4d4d8] bg-white">
+          <div className="flex items-center gap-2 border-b border-[#d4d4d8] bg-[#f4f4f5] px-4 py-2.5">
+            <h2 className="flex-1 text-[15px] font-semibold text-[#09090b]">Equipment checklist</h2>
+            {job.checklistRequired
+              ? <span className="rounded bg-ink px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-white">Required</span>
+              : <span className="rounded bg-white px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[#52525b] ring-1 ring-[#d4d4d8]">Optional</span>}
+            <span className="text-sm font-semibold tabular-nums text-[#09090b]">{done}/{job.checklist.length}</span>
+          </div>
+          <div className="h-1.5 bg-[#e4e4e7]"><div className="h-1.5 bg-ink" style={{ width: `${Math.round((done / job.checklist.length) * 100)}%` }} /></div>
+          <div className="px-4 pb-2">
+            <JobChecklist items={checkItems(job.checklist)} toggle={setChecklistItem} big meName={me} />
+          </div>
+        </section>
+      )}
 
       <section className="rounded-lg border border-[#eaeaea] bg-white p-4">
         <div className="mb-3 text-xs font-medium text-muted">Photos ({job.photos.length})</div>
@@ -168,9 +170,16 @@ export default async function WorkerJob({ params }: { params: Promise<{ id: stri
         <form action={workerStatus} className="fixed inset-x-0 bottom-0 pb-safe border-t border-[#eaeaea] bg-white/95 p-4 backdrop-blur">
           <input type="hidden" name="id" value={job.id} />
           <input type="hidden" name="step" value={job.status === "IN_PROGRESS" ? "complete" : "start"} />
-          <button className="mx-auto block w-full max-w-xl rounded-lg bg-ink py-3.5 text-base font-semibold text-white">
-            {job.status === "IN_PROGRESS" ? "Complete job" : "Start job"}
-          </button>
+          {job.status === "IN_PROGRESS" && blocked ? (
+            <div className="mx-auto max-w-xl">
+              <a href="#checklist" className="block w-full rounded-lg bg-[#e4e4e7] py-3.5 text-center text-base font-semibold text-[#52525b]">Complete job</a>
+              <p className="mt-2 text-center text-sm text-[#52525b]">Check off the {left === 1 ? "last checklist item" : `${left} checklist items left`} to complete this job.</p>
+            </div>
+          ) : (
+            <button className="mx-auto block w-full max-w-xl rounded-lg bg-ink py-3.5 text-base font-semibold text-white">
+              {job.status === "IN_PROGRESS" ? "Complete job" : "Start job"}
+            </button>
+          )}
         </form>
       )}
     </div>

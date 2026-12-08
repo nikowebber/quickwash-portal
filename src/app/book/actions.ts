@@ -1,4 +1,5 @@
 "use server";
+import { checklistRows, parseChecklist } from "@/lib/checklist";
 import { after } from "next/server";
 import { onNewBooking } from "@/lib/notify";
 import { getSettings } from "@/lib/settings";
@@ -78,7 +79,8 @@ export async function submitBooking(input: BookingInput): Promise<{ ok: true; nu
           unitPrice: large && s.priceLarge != null ? s.priceLarge : s.priceStandard,
         })),
       },
-      checklist: { create: st.defaultChecklist.split("\n").map((x) => x.trim()).filter(Boolean).map((label, sort) => ({ label, sort })) },
+      checklist: { create: checklistRows(parseChecklist(st.defaultChecklist)) },
+      checklistRequired: st.checklistRequired && parseChecklist(st.defaultChecklist).length > 0,
     },
   });
   after(() => onNewBooking(job.id));

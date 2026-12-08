@@ -14,6 +14,7 @@ import { sendAccessLink } from "@/lib/loginLinks";
 import { onJobCreated, onScheduleChanged, onStatusChanged } from "@/lib/notify";
 import { applyDefaultRates } from "@/lib/payouts";
 import { deletePhotos } from "@/lib/photoStore";
+import { checklistLeft, checklistRows, parseChecklist, postedChecklist } from "@/lib/checklist";
 
 const str = (fd: FormData, k: string) => {
   const v = String(fd.get(k) ?? "").trim();
@@ -28,9 +29,12 @@ function parseWhen(fd: FormData) {
   return fromLocal(date, h * 60 + m);
 }
 
-async function defaultChecklist() {
+/** The equipment checklist for a new job: what the New job form sent, or the default from Preferences. */
+async function newJobChecklist(fd: FormData) {
   const st = await getSettings();
-  return st.defaultChecklist.split("\n").map((s) => s.trim()).filter(Boolean).map((label, sort) => ({ label, sort }));
+  const lines = postedChecklist(fd.get("checklist")) ?? parseChecklist(st.defaultChecklist);
+  const required = fd.has("_checklist") ? fd.get("checklistRequired") === "on" : st.checklistRequired;
+  return { checklistRequired: required && lines.length > 0, checklist: { create: checklistRows(lines) } };
 }
 
 /* ---------- customers ---------- */
@@ -177,7 +181,7 @@ export async function createJob(fd: FormData) {
       lineItems: { create: lineItems },
       adjustments: { create: adjustments },
       assignments: { create: assignees.map((userId) => ({ userId })) },
-      checklist: { create: await defaultChecklist() },
+      ...(await newJobChecklist(fd)),
     },
   });
   await applyDefaultRates(job.id);
@@ -300,6 +304,11 @@ export async function setJobStatus(fd: FormData) {
   const me = await requireOwner();
   const id = String(fd.get("id"));
   const status = String(fd.get("status")) as JobStatus;
+  if (status === "COMPLETED") {
+    // Like Urable: a Required checklist has to be fully checked before the job can be Completed.
+    const j = await db.job.findUniqueOrThrow({ where: { id }, select: { status: true, checklistRequired: true, checklist: { select: { done: true } } } });
+    if (j.status !== "COMPLETED" && j.checklistRequired && checklistLeft(j.checklist)) redirect(`/admin/jobs/${id}?ckerr=1#checklist`);
+  }
   const now = new Date();
   await db.job.update({
     where: { id },
@@ -315,6 +324,26 @@ export async function setJobStatus(fd: FormData) {
   }
   after(() => onStatusChanged(id, status, me.uid));
   revalidatePath("/admin", "layout");
+}
+
+/** Equipment checklist card on the job page: Required switch plus add/remove/rename/reorder items. Checked items keep their stamp. */
+export async function saveJobChecklist(fd: FormData) {
+  await requireOwner();
+  const jobId = String(fd.get("jobId"));
+  const lines = postedChecklist(fd.get("checklist")) ?? [];
+  const existing = await db.checklistItem.findMany({ where: { jobId }, select: { id: true } });
+  const keep = new Set(lines.map((l) => l.id).filter((x): x is string => Boolean(x) && existing.some((e) => e.id === x)));
+  const rows = checklistRows(lines);
+  await db.$transaction([
+    db.checklistItem.deleteMany({ where: { jobId, id: { notIn: [...keep] } } }),
+    ...lines.map((l, i) =>
+      l.id && keep.has(l.id)
+        ? db.checklistItem.update({ where: { id: l.id }, data: { label: rows[i].label, indent: rows[i].indent, sort: i } })
+        : db.checklistItem.create({ data: { jobId, ...rows[i] } })),
+    db.job.update({ where: { id: jobId }, data: { checklistRequired: fd.get("checklistRequired") === "on" && lines.length > 0 } }),
+  ]);
+  revalidatePath(`/admin/jobs/${jobId}`);
+  revalidatePath(`/worker/jobs/${jobId}`);
 }
 
 export async function updateJobNotes(fd: FormData) {
@@ -645,7 +674,7 @@ const PREF_STRINGS = [
   "defaultChecklist",
 ] as const;
 const PREF_INTS = ["openHour", "closeHour", "slotMins", "bufferMins", "bookingDaysOut", "weekStartsOn"] as const;
-const PREF_BOOLS = ["autoTexts", 
+const PREF_BOOLS = ["autoTexts", "checklistRequired",
   "hideRevenue", "msgScheduledOn", "reminderOn", "msgCompletedOn", "msgReviewOn", "autoReceipt", "tipsOn",
   "pdfHideAddress", "pdfHideCustomer", "pdfHidePricing", "pdfHideQty", "pdfHideDescription",
 ] as const;
