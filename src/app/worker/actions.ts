@@ -1,11 +1,13 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { after } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { jobInclude } from "@/lib/jobs";
 import { jobText, onStatusChanged } from "@/lib/notify";
 import { sendText, textsLive } from "@/lib/sms";
+import { checklistBlockMessage, checklistLeft } from "@/lib/checklist";
 
 async function canTouch(jobId: string) {
   const s = await requireUser();
@@ -15,17 +17,28 @@ async function canTouch(jobId: string) {
   return s;
 }
 
-export async function toggleChecklist(fd: FormData) {
-  const item = await db.checklistItem.findUniqueOrThrow({ where: { id: String(fd.get("id")) } });
-  await canTouch(item.jobId);
-  await db.checklistItem.update({ where: { id: item.id }, data: { done: !item.done } });
+/** Check or uncheck one equipment checklist item, stamping who and when (crew app and owner's job page). */
+export async function setChecklistItem(id: string, done: boolean) {
+  const item = await db.checklistItem.findUnique({ where: { id } });
+  if (!item) return { error: "That item was removed from the checklist. Pull down to refresh." };
+  const s = await canTouch(item.jobId);
+  await db.checklistItem.update({
+    where: { id },
+    data: done ? { done: true, doneAt: new Date(), doneById: s.uid } : { done: false, doneAt: null, doneById: null },
+  });
   revalidatePath(`/worker/jobs/${item.jobId}`);
+  revalidatePath(`/admin/jobs/${item.jobId}`);
 }
 
 type Step = "omw" | "start" | "complete";
 
 async function applyStep(jobId: string, step: Step) {
   const s = await canTouch(jobId);
+  if (step === "complete") {
+    const j = await db.job.findUniqueOrThrow({ where: { id: jobId }, select: { checklistRequired: true, checklist: { select: { done: true } } } });
+    const left = checklistLeft(j.checklist);
+    if (j.checklistRequired && left) throw new Error(checklistBlockMessage(left));
+  }
   const now = new Date();
   const data =
     step === "omw" ? { onMyWayAt: now } :
@@ -41,7 +54,15 @@ async function applyStep(jobId: string, step: Step) {
 export async function workerStatus(fd: FormData) {
   const step = String(fd.get("step"));
   if (step !== "omw" && step !== "start" && step !== "complete") return;
-  await applyStep(String(fd.get("id")), step);
+  const id = String(fd.get("id"));
+  let blocked = "";
+  try {
+    await applyStep(id, step);
+  } catch (e) {
+    if (!(e instanceof Error && e.message.startsWith("The equipment checklist"))) throw e;
+    blocked = e.message;
+  }
+  if (blocked) redirect(`/worker/jobs/${id}?err=${encodeURIComponent(blocked)}`);
 }
 
 /**

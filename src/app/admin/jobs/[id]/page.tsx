@@ -26,12 +26,17 @@ import { textsLive } from "@/lib/sms";
 import type { TemplateKey } from "@/lib/messages";
 import {
   addAdjustment, addLineItem, deleteJob, removeAdjustment, saveLineItems, setJobStatus,
-  setJobTags, updateJobNotes, updateJobSchedule,
+  saveJobChecklist, setJobTags, updateJobNotes, updateJobSchedule,
 } from "../../actions";
+import { setChecklistItem } from "@/app/worker/actions";
+import { ChecklistEditor } from "@/components/ChecklistEditor";
+import { JobChecklist } from "@/components/JobChecklist";
+import { checkItems, checklistInclude } from "@/lib/checklistView";
+import { checklistBlockMessage, parseChecklist } from "@/lib/checklist";
 
 export const dynamic = "force-dynamic";
 
-export default async function JobPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; add?: string; pf?: string; sqerr?: string; sqok?: string; adjerr?: string }> }) {
+export default async function JobPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; add?: string; pf?: string; sqerr?: string; sqok?: string; adjerr?: string; ckerr?: string }> }) {
   const { id } = await params;
   const me = await getSession();
   const sp = await searchParams;
@@ -43,7 +48,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
       lineItems: { include: { vehicle: true, service: { select: { description: true } } }, orderBy: { sort: "asc" } },
       payments: { orderBy: { paidAt: "asc" } },
       assignments: { include: { user: true } },
-      checklist: { orderBy: { sort: "asc" } },
+      checklist: checklistInclude,
       notes: { include: { author: true }, orderBy: { createdAt: "desc" } },
       photos: { select: { id: true, kind: true, uploadedBy: true, createdAt: true }, orderBy: { createdAt: "asc" } },
       adjustments: true,
@@ -65,6 +70,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
   const local = job.scheduledAt ? toLocal(job.scheduledAt) : null;
   const end = job.scheduledAt ? new Date(job.scheduledAt.getTime() + job.durationMins * 60000) : null;
   const doneCount = job.checklist.filter((i) => i.done).length;
+  const checkLeft = job.checklist.length - doneCount;
   const origin = `https://${h.get("host")}`;
   const ctx = { businessName: settings.businessName, customerName: c.name, scheduledAt: job.scheduledAt, total: money(t.due || t.total), link: `${origin}/i/${job.id}`, review: settings.reviewUrl };
   const tpl = templates(settings);
@@ -253,6 +259,30 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                   </>
                 }
               />
+              {/* Equipment checklist (Urable: Checklist with a Required switch) */}
+              <div id="checklist" className="scroll-mt-20">
+                {sp.ckerr && checkLeft > 0 && job.checklistRequired && <p className="mb-2 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{checklistBlockMessage(checkLeft)}</p>}
+                <EditCard
+                  key={job.checklist.map((i) => i.id + i.label + i.indent).join("|")}
+                  title="Equipment checklist"
+                  action={saveJobChecklist}
+                  bodyClass="px-4 pb-2"
+                  right={job.checklist.length > 0 && <>
+                    <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${job.checklistRequired ? "bg-ink text-white" : "bg-white text-[#52525b] ring-1 ring-[#d4d4d8]"}`}>{job.checklistRequired ? "Required" : "Optional"}</span>
+                    <span className="text-sm font-semibold tabular-nums text-[#09090b]">{doneCount}/{job.checklist.length}</span>
+                  </>}
+                  view={job.checklist.length
+                    ? <JobChecklist items={checkItems(job.checklist)} toggle={setChecklistItem} meName={me?.name?.split(" ")[0] ?? "You"} />
+                    : <p className="py-2.5 text-[15px] text-muted">No checklist on this job. Tap Edit to add items or load the default list.</p>}
+                  form={
+                    <>
+                      <input type="hidden" name="jobId" value={job.id} />
+                      <Toggle name="checklistRequired" label="Required" hint="Crew can't complete the job until every item is checked." defaultChecked={job.checklistRequired} />
+                      <ChecklistEditor name="checklist" initial={job.checklist.map((i) => ({ id: i.id, label: i.label, indent: i.indent }))} defaults={parseChecklist(settings.defaultChecklist)} />
+                    </>
+                  }
+                />
+              </div>
             </div>
 
             <div className="space-y-3">
@@ -341,20 +371,6 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                   })}
                   {!c.remindersOn && <p className="border-t border-slate-100 px-4 py-2 text-xs text-muted">This customer opted out of automated reminders.</p>}
                   {textsLive() && !c.smsConsent && <p className="border-t border-slate-100 px-4 py-2 text-xs text-muted">Texts are off for this customer (they replied STOP or were turned off), so these open your phone&apos;s Messages app.</p>}
-                </section>
-              )}
-
-              {/* Checklist */}
-              {job.checklist.length > 0 && (
-                <section className="card px-4 pb-3 pt-4">
-                  <div className="flex items-center justify-between"><h2 className="h-card">Checklist</h2><span className="text-sm text-muted">{doneCount}/{job.checklist.length}</span></div>
-                  <ul className="mt-2 text-[15px]">
-                    {job.checklist.map((i) => (
-                      <li key={i.id} className={`flex items-center gap-3 border-b border-slate-100 py-2 last:border-0 ${i.done ? "text-muted line-through" : ""}`}>
-                        <span className={`flex h-5 w-5 items-center justify-center rounded border ${i.done ? "border-ok bg-ok text-white" : "border-slate-300"}`}>{i.done && <Icon name="check" className="h-3.5 w-3.5" />}</span>{i.label}
-                      </li>
-                    ))}
-                  </ul>
                 </section>
               )}
 

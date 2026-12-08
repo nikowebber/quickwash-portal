@@ -1,3 +1,4 @@
+import { checklistRows, parseChecklist } from "../src/lib/checklist";
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { fromLocal, localDay } from "../src/lib/format";
@@ -54,7 +55,7 @@ async function main() {
           completedAt: d.status === "COMPLETED" ? when : null,
           lineItems: { create: { serviceId: s.id, vehicleId: c.vehicles[0].id, name: `${s.name} (${large ? "Large SUV" : "Sedan/SUV"})`, unitPrice: price } },
           assignments: d.status === "QUOTE" ? undefined : { create: { userId: worker.id } },
-          checklist: { create: settings.defaultChecklist.split("\n").map((label, i) => ({ label, sort: i, done: d.status === "COMPLETED" })) },
+          checklist: { create: checklistRows(parseChecklist(settings.defaultChecklist)).map((r) => ({ ...r, done: d.status === "COMPLETED" })) },
         },
       });
       if (d.status === "COMPLETED") await db.payment.create({ data: { jobId: job.id, amount: price, method: "card", tip: 2000 } });
