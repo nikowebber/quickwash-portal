@@ -3,6 +3,8 @@ import { useMemo, useState } from "react";
 import type { Customer, Service, ServiceCategory, Vehicle } from "@prisma/client";
 import { createJob } from "../../actions";
 import { money } from "@/lib/format";
+import { ChecklistEditor } from "@/components/ChecklistEditor";
+import type { ChecklistLine } from "@/lib/checklist";
 
 type C = Customer & { vehicles: Vehicle[] };
 type S = Service & { category: ServiceCategory };
@@ -14,7 +16,7 @@ const toC = (v: string) => Math.round(parseFloat(v.replace(/[$,]/g, "")) * 100) 
 let seq = 0;
 const nextKey = () => `k${++seq}`;
 
-export function NewJobForm({ customers, services, workers, initialCustomer, meId }: { customers: C[]; services: S[]; workers: { id: string; name: string }[]; initialCustomer?: string; meId?: string }) {
+export function NewJobForm({ customers, services, workers, initialCustomer, meId, checklist, checklistRequired }: { customers: C[]; services: S[]; workers: { id: string; name: string }[]; initialCustomer?: string; meId?: string; checklist: ChecklistLine[]; checklistRequired: boolean }) {
   const [customerId, setCustomerId] = useState(initialCustomer ?? "");
   const [search, setSearch] = useState("");
   const [vehicleId, setVehicleId] = useState("");
@@ -217,6 +219,22 @@ export function NewJobForm({ customers, services, workers, initialCustomer, meId
         </div>
         <textarea name="customerNotes" className="input" rows={2} placeholder="Notes from the customer (gate code, where the car is parked…)" />
         <textarea name="internalNotes" className="input" rows={2} placeholder="Internal notes (only your team sees these)" />
+      </fieldset>
+
+      <fieldset className="card space-y-3 p-5">
+        <input type="hidden" name="_checklist" value="1" />
+        <div className="flex items-center gap-3">
+          <h2 className="flex-1 font-bold text-ink">Equipment checklist</h2>
+          <label className="flex cursor-pointer items-center gap-2 text-[15px] font-medium">Required <input type="checkbox" name="checklistRequired" defaultChecked={checklistRequired} className="switch" /></label>
+        </div>
+        <p className="text-sm text-slate-500">The crew checks these off on their phone. When it&apos;s required they can&apos;t complete the job until every item is checked.</p>
+        <details className="group">
+          <summary className="btn-text cursor-pointer list-none">
+            <span className="group-open:hidden">Edit the list for this job ({checklist.length} items)</span>
+            <span className="hidden group-open:inline">Hide list</span>
+          </summary>
+          <div className="mt-3"><ChecklistEditor name="checklist" initial={checklist} defaults={checklist} /></div>
+        </details>
       </fieldset>
 
       <div className="flex justify-end"><button className="btn-primary px-8">Create job</button></div>

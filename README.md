@@ -14,8 +14,8 @@ Business portal for Quickwash mobile detailing: a lighter, cheaper replacement f
 | Customers | `/admin/customers` | Customer list with vehicles, job history, lifetime value and balance owed. |
 | Services | `/admin/services` | Packages and add-ons, two price tiers, calendar time, online-bookable or staff-only. |
 | Team | `/admin/team` | Admin and worker logins, pay % and calendar color. |
-| Settings | `/admin/settings` | Hours, open days, drive buffer between jobs, default job checklist. |
-| Worker app | `/worker` | Phone-first: today's jobs, next 7 days, earnings, job checklist, notes, start/complete. |
+| Settings | `/admin/settings` | Hours, open days, drive buffer between jobs, default equipment checklist (Preferences > Job). |
+| Worker app | `/worker` | Phone-first: today's jobs, next 7 days, earnings, equipment checklist (blocks Complete when required), notes, start/complete. |
 
 Texts ("On my way", reminders) open the phone's Messages app with the text pre-filled, so there's no SMS bill. Automated texting (Twilio) and card payments (Square/Stripe) are planned next.
 
