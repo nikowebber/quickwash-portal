@@ -16,6 +16,8 @@ import { DetailHeader } from "@/components/DetailHeader";
 import { EditCard, Field, InfoRow, Toggle } from "@/components/EditCard";
 import { Icon } from "@/components/Icon";
 import { PhotoUploader } from "@/components/PhotoUploader";
+import { InspectionSummary, inspectionSummarySelect } from "@/components/InspectionView";
+import { startInspection } from "@/lib/inspections";
 import { StatusStepper } from "@/components/StatusStepper";
 import { TagBadges } from "@/components/Tags";
 import { jobTitle } from "@/components/JobCard";
@@ -53,6 +55,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
       photos: { select: { id: true, kind: true, uploadedBy: true, createdAt: true }, orderBy: { createdAt: "asc" } },
       adjustments: true,
       tags: true,
+      inspections: inspectionSummarySelect,
     },
   });
   if (!job) notFound();
@@ -81,6 +84,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
   const sections = [
     { key: "overview", label: "Overview", href: base },
     { key: "payments", label: "Payments", href: `${base}?tab=payments`, count: job.payments.length },
+    { key: "inspections", label: "Inspections", href: `${base}?tab=inspections`, count: job.inspections.length },
     { key: "photos", label: "Photos", href: `${base}?tab=photos`, count: job.photos.length },
     { key: "notes", label: "Notes", href: `${base}?tab=notes`, count: job.notes.length + (job.customerNotes || job.internalNotes ? 1 : 0) },
   ];
@@ -399,6 +403,30 @@ export default async function JobPage({ params, searchParams }: { params: Promis
 
       {tab === "payments" && (
         <PaymentsTab job={job} t={t} add={sp.add} filter={sp.pf} err={sp.sqerr} ok={sp.sqok} invoiceTemplate={tpl.invoice} methods={settings.customMethods} ctx={{ businessName: settings.businessName, customerName: c.name }} />
+      )}
+
+      {tab === "inspections" && (
+        <div className="mx-auto max-w-5xl space-y-3">
+          <p className="px-1 text-sm text-muted">Walk around the car before you start and again when you&apos;re done: photos, damage marked on the car and the customer&apos;s signature. Your crew can do them from the crew app.</p>
+          <div className="grid gap-3 md:grid-cols-2">
+            {(["before", "after"] as const).map((k) => {
+              const list = job.inspections.filter((i) => i.kind === k);
+              return (
+                <section key={k} className="card p-4">
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <h2 className="h-card">{k === "before" ? "Before (check-in)" : "After (check-out)"}</h2>
+                    <form action={startInspection}><input type="hidden" name="jobId" value={job.id} /><input type="hidden" name="kind" value={k} />
+                      <button className={list.length ? "btn-text" : "btn-primary"}><Icon name="plus" className="h-4 w-4" /> {list.length ? "Add another" : `Start ${k} inspection`}</button></form>
+                  </div>
+                  <div className="space-y-2">
+                    {list.map((i) => <InspectionSummary key={i.id} insp={i} href={`${base}/inspections/${i.id}`} />)}
+                    {!list.length && <p className="py-4 text-center text-sm text-muted">No {k} inspection yet.</p>}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        </div>
       )}
 
       {tab === "photos" && (

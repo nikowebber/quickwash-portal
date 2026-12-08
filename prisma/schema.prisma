@@ -147,6 +147,7 @@ model Vehicle {
   size       VehicleSize @default(STANDARD)
   notes      String?
   lineItems  LineItem[]
+  inspections Inspection[]
 }
 
 model ServiceCategory {
@@ -213,6 +214,7 @@ model Job {
   // Equipment checklist must be fully checked before the job can be marked Completed (Urable's "Required")
   checklistRequired Boolean   @default(false)
   photos      JobPhoto[]
+  inspections Inspection[]
   texts       TextMessage[]
 }
 
@@ -390,18 +392,64 @@ model Settings {
 }
 
 model JobPhoto {
-  id        String   @id @default(cuid())
-  jobId     String
-  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  kind      String   @default("before") // before | after | damage | other
-  mime      String   @default("image/jpeg")
-  data      Bytes
-  width     Int?
-  height    Int?
-  uploadedBy String?
-  createdAt DateTime @default(now())
+  id           String          @id @default(cuid())
+  jobId        String
+  job          Job             @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  kind         String          @default("before") // before | after | damage | other
+  mime         String          @default("image/jpeg")
+  // Photos live in the private "photos" bucket in Supabase Storage (path set). Older photos, or any
+  // taken before SUPABASE_SERVICE_ROLE_KEY was set, are kept here in the database until moved.
+  data         Bytes?
+  path         String?
+  size         Int             @default(0)
+  width        Int?
+  height       Int?
+  uploadedBy   String?
+  inspectionId String?
+  inspection   Inspection?     @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  markId       String?
+  mark         InspectionMark? @relation(fields: [markId], references: [id], onDelete: SetNull)
+  createdAt    DateTime        @default(now())
 
   @@index([jobId])
+  @@index([inspectionId])
+}
+
+/// A before (check-in) or after (check-out) walkaround on a job, like Urable's Inspections.
+model Inspection {
+  id          String           @id @default(cuid())
+  jobId       String
+  job         Job              @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  vehicleId   String?
+  vehicle     Vehicle?         @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  kind        String           @default("before") // before | after
+  notes       String?
+  signedName  String?
+  signature   String? // PNG data URL of the customer's signature (a few KB)
+  signedAt    DateTime?
+  completedAt DateTime?
+  completedBy String?
+  createdBy   String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  marks       InspectionMark[]
+  photos      JobPhoto[]
+
+  @@index([jobId])
+}
+
+/// A spot marked on the vehicle diagram (x/y are 0-100, percent of the diagram).
+model InspectionMark {
+  id           String     @id @default(cuid())
+  inspectionId String
+  inspection   Inspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  x            Float
+  y            Float
+  type         String // scratch | dent | chip | scuff | swirls | stain | tear | crack | other
+  note         String?
+  createdBy    String?
+  createdAt    DateTime   @default(now())
+  photos       JobPhoto[]
 }
 
 model Tag {

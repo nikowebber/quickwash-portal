@@ -13,6 +13,7 @@ import { emailLive } from "@/lib/email";
 import { sendAccessLink } from "@/lib/loginLinks";
 import { onJobCreated, onScheduleChanged, onStatusChanged } from "@/lib/notify";
 import { applyDefaultRates } from "@/lib/payouts";
+import { deletePhotos } from "@/lib/photoStore";
 import { checklistLeft, checklistRows, parseChecklist, postedChecklist } from "@/lib/checklist";
 
 const str = (fd: FormData, k: string) => {
@@ -477,6 +478,7 @@ export async function removePayment(fd: FormData) {
 
 export async function deleteJob(fd: FormData) {
   await requireOwner();
+  await deletePhotos({ jobId: String(fd.get("id")) });
   await db.job.delete({ where: { id: String(fd.get("id")) } });
   revalidatePath("/admin", "layout");
   redirect("/admin/jobs");

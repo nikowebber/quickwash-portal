@@ -11,6 +11,8 @@ import { mapsHref, smsHref, telHref } from "@/lib/links";
 import { OmwButton } from "../../OmwButton";
 import { textsLive } from "@/lib/sms";
 import { PhotoUploader } from "@/components/PhotoUploader";
+import { InspectionSummary, inspectionSummarySelect } from "@/components/InspectionView";
+import { startInspection } from "@/lib/inspections";
 import { addNote, setChecklistItem, workerStatus } from "../../actions";
 import { JobChecklist } from "@/components/JobChecklist";
 import { checkItems, checklistInclude } from "@/lib/checklistView";
@@ -33,6 +35,7 @@ export default async function WorkerJob({ params, searchParams }: { params: Prom
       checklist: checklistInclude,
       notes: { include: { author: true }, orderBy: { createdAt: "desc" } },
       photos: { select: { id: true, kind: true }, orderBy: { createdAt: "asc" } },
+      inspections: inspectionSummarySelect,
     },
   });
   if (!job || (s.role !== "OWNER" && !job.assignments.some((a) => a.userId === s.uid))) notFound();
@@ -101,6 +104,24 @@ export default async function WorkerJob({ params, searchParams }: { params: Prom
           {job.internalNotes && <p className="mt-1"><span className="font-semibold text-amber-800">Office: </span>{job.internalNotes}</p>}
         </section>
       )}
+
+      <section className="rounded-lg border border-[#eaeaea] bg-white p-4">
+        <div className="text-xs font-medium text-muted">Inspections</div>
+        <div className="mt-2 space-y-2">
+          {job.inspections.map((i) => <InspectionSummary key={i.id} insp={i} href={`/worker/jobs/${job.id}/inspections/${i.id}`} />)}
+        </div>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          {(["before", "after"] as const).map((k) => (
+            <form key={k} action={startInspection}>
+              <input type="hidden" name="jobId" value={job.id} />
+              <input type="hidden" name="kind" value={k} />
+              <button className={`w-full rounded-lg py-3 text-sm font-medium ${(k === "before" ? !job.inspections.some((i) => i.kind === "before") : job.status === "IN_PROGRESS" && !job.inspections.some((i) => i.kind === "after")) ? "bg-ink text-white" : "border border-[#eaeaea] bg-white"}`}>
+                + {k === "before" ? "Before" : "After"} inspection
+              </button>
+            </form>
+          ))}
+        </div>
+      </section>
 
       {job.checklist.length > 0 && (
         <section id="checklist" className="overflow-hidden rounded-lg border border-[#d4d4d8] bg-white">
