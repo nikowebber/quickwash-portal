@@ -32,7 +32,7 @@ export async function sendTestPush() {
   return { sent: n };
 }
 
-const PREFS = ["pushBookings", "pushSchedule", "pushPayments", "pushCrew", "pushTexts"] as const;
+const PREFS = ["pushBookings", "pushSchedule", "pushPayments", "pushCrew", "pushTexts", "pushConfirms"] as const;
 
 export async function savePushPrefs(fd: FormData) {
   const s = await requireUser();

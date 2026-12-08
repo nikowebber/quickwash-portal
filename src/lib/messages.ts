@@ -1,13 +1,13 @@
 import { fmtDate, fmtTime } from "./format";
 import { firstName } from "./links";
 
-type Ctx = { businessName: string; customerName: string; scheduledAt?: Date | null; total?: string; link?: string; review?: string };
+type Ctx = { businessName: string; customerName: string; scheduledAt?: Date | null; total?: string; link?: string; review?: string; confirm?: string };
 
 export const DEFAULT_TEMPLATES = {
   onMyWay: "Hi {first}, this is {business}! We're on our way to you now. See you soon!",
   reminder: "Hi {first}, reminder from {business}: your detail is scheduled for {date} at {time}. Reply here with any questions!",
   invoice: "Hi {first}, thanks for choosing {business}! Your total is {total}. You can view and pay here: {link}",
-  msgScheduled: "Hi {first}, {business} has scheduled your appointment for {date} at {time}.",
+  msgScheduled: "Hi {first}, {business} has scheduled your appointment for {date} at {time}. Please confirm here: {confirm}",
   msgCompleted: "Hi {first}, your vehicle is all done! Thanks for choosing {business}.",
   msgReview: "Hi {first}, thanks again for choosing {business}! Would you mind leaving us a quick review? {review}",
   msgCanceled: "Hi {first}, your appointment with {business} on {date} has been canceled. Reply here to reschedule.",
@@ -15,7 +15,7 @@ export const DEFAULT_TEMPLATES = {
 };
 export type TemplateKey = keyof typeof DEFAULT_TEMPLATES;
 
-export const PLACEHOLDERS = "{first}, {name}, {business}, {date}, {time}, {total}, {link}, {review}";
+export const PLACEHOLDERS = "{first}, {name}, {business}, {date}, {time}, {total}, {link}, {review}, {confirm}";
 
 export function fill(template: string, c: Ctx) {
   return template
@@ -26,7 +26,8 @@ export function fill(template: string, c: Ctx) {
     .replaceAll("{time}", fmtTime(c.scheduledAt ?? null))
     .replaceAll("{total}", c.total ?? "")
     .replaceAll("{link}", c.link ?? "")
-    .replaceAll("{review}", c.review ?? "");
+    .replaceAll("{review}", c.review ?? "")
+    .replaceAll("{confirm}", c.confirm ?? "");
 }
 
 type TemplateSettings = Partial<Record<TemplateKey, string | null>>;

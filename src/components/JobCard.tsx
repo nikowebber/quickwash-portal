@@ -24,7 +24,7 @@ export function JobRow({ job, href }: { job: FullJob; href: string }) {
       </div>
       <div className="min-w-0 flex-1">
         <div className="truncate text-[15px] font-semibold text-ink">{jobTitle(job)}</div>
-        <div className="truncate text-[13px] text-muted">{job.customer.name}{job.scheduledAt ? ` · ${fmtTime(job.scheduledAt)}` : " · Not scheduled"}</div>
+        <div className="truncate text-[13px] text-muted">{job.customer.name}{job.scheduledAt ? ` · ${fmtTime(job.scheduledAt)}` : " · Not scheduled"}{job.status === "SCHEDULED" && job.confirmedAt && <span className="text-emerald-700"> · Confirmed</span>}</div>
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1">
         <StatusChip status={job.status} />

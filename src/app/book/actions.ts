@@ -7,6 +7,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { fromLocal } from "@/lib/format";
 import { openSlots } from "@/lib/availability";
+import { appointmentPath, newAppointmentToken } from "@/lib/appointment";
 
 async function durationFor(serviceIds: string[]) {
   const s = await db.service.findMany({ where: { id: { in: serviceIds }, bookable: true, active: true } });
@@ -38,7 +39,7 @@ const Booking = z.object({
 
 export type BookingInput = z.infer<typeof Booking>;
 
-export async function submitBooking(input: BookingInput): Promise<{ ok: true; number: number } | { ok: false; error: string }> {
+export async function submitBooking(input: BookingInput): Promise<{ ok: true; number: number; appointment: string } | { ok: false; error: string }> {
   const parsed = Booking.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Please fill in all required fields." };
   const b = parsed.data;
@@ -68,6 +69,7 @@ export async function submitBooking(input: BookingInput): Promise<{ ok: true; nu
       customerId: customer.id,
       status: "SCHEDULED",
       source: "online",
+      confirmToken: newAppointmentToken(),
       scheduledAt: fromLocal(b.date, b.minutes),
       durationMins: duration,
       address: b.address,
@@ -84,5 +86,5 @@ export async function submitBooking(input: BookingInput): Promise<{ ok: true; nu
     },
   });
   after(() => onNewBooking(job.id));
-  return { ok: true, number: job.number };
+  return { ok: true, number: job.number, appointment: appointmentPath(job.confirmToken!) };
 }
