@@ -84,7 +84,7 @@ model PushSubscription {
   @@index([userId])
 }
 
-/// Every text sent to or received from a customer through Twilio.
+/// Every text sent to or received from a customer (through the connected text provider).
 model TextMessage {
   id         String   @id @default(cuid())
   customerId String?
@@ -97,7 +97,7 @@ model TextMessage {
   body       String
   status     String   @default("queued") // queued | sent | delivered | failed | received
   error      String?
-  twilioSid  String?  @unique
+  providerId String?  @unique // the text provider's message id
   sentById   String?
   createdAt  DateTime @default(now())
 
@@ -124,7 +124,7 @@ model Customer {
   reviewsOn Boolean   @default(true)
   offersOn  Boolean   @default(false)
   creditBalance Int   @default(0) // cents
-  // Gets texts from Quickwash's Twilio number. On by default (giving a phone number is the opt-in,
+  // Gets texts from Quickwash's business number. On by default (giving a phone number is the opt-in,
   // per the line under the phone field on the booking page); off after they text STOP or staff turn it off.
   smsConsent       Boolean   @default(true)
   smsConsentAt     DateTime?
@@ -361,7 +361,7 @@ model Settings {
   msgReviewOn   Boolean @default(false)
   msgCanceled   String @default("Hi {first}, your appointment with {business} on {date} has been canceled. Reply here to reschedule.")
   msgReady      String @default("Hi {first}, your vehicle is ready for pickup!")
-  autoTexts     Boolean @default(true) // send the switched-on messages automatically once Twilio is set up
+  autoTexts     Boolean @default(true) // send the switched-on messages automatically once texting is connected
   quoteComment  String @default("")
   paymentComment String @default("")
   autoReceipt   Boolean @default(true)

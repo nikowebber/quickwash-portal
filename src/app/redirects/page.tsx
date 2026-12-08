@@ -20,7 +20,7 @@ const PUBLIC: Group = {
     { href: "/privacy", title: "Privacy Policy" },
     { href: "/terms", title: "Terms & Conditions" },
     { href: "/sms-terms", title: "SMS Terms" },
-    { href: "/sms-opt-in", title: "SMS Opt-In", note: "How customers agree to texts (for Twilio review)" },
+    { href: "/sms-opt-in", title: "SMS Opt-In", note: "How customers agree to texts (for carrier review)" },
   ],
   examples: [
     "Invoice links: /i/… (each customer gets their own link)",

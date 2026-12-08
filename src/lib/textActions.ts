@@ -12,7 +12,7 @@ const KIND: Partial<Record<TemplateKey, string>> = {
   msgCompleted: "completed", msgReview: "review", msgCanceled: "canceled", msgReady: "ready",
 };
 
-/** Send one of the job's template texts through Twilio (the Send buttons on a job). */
+/** Send one of the job's template texts from the business number (the Send buttons on a job). */
 export async function sendJobText(jobId: string, key: TemplateKey) {
   const s = await requireUser();
   const j = await db.job.findUniqueOrThrow({ where: { id: jobId }, include: jobInclude });

@@ -136,18 +136,18 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
         </div>
       </section>
 
-      {/* Twilio texts */}
+      {/* Customer texts */}
       <section className="card overflow-hidden">
         <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#F22F46] text-white"><Icon name="chat" className="h-7 w-7" /></div>
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-black text-white"><Icon name="chat" className="h-7 w-7" /></div>
           <div className="flex-1">
-            <h2 className="text-lg font-semibold">Text messages (Twilio)</h2>
-            <p className="text-sm text-slate-500">Texts go to customers straight from the portal: On my way, appointment confirmations, day-before reminders, job completed and review requests. Replies show up on the customer and ping your phone. About $1/month for the number plus about a penny per text.</p>
+            <h2 className="text-lg font-semibold">Text messages{sms.provider ? ` (${sms.provider})` : ""}</h2>
+            <p className="text-sm text-slate-500">Texts go to customers from your business number: On my way, appointment confirmations, day-before reminders, job completed and review requests. Replies show up on the customer and ping your phone.</p>
           </div>
-          {sms.configured ? <span className="chip shrink-0 bg-emerald-50 text-emerald-700">Connected</span> : <span className="chip shrink-0 bg-slate-200 text-slate-600">Needs setup</span>}
+          {sms.configured ? <span className="chip shrink-0 bg-emerald-50 text-emerald-700">Connected</span> : <span className="chip shrink-0 bg-slate-200 text-slate-600">Coming with Quo</span>}
         </div>
         <div className="space-y-4 border-t border-slate-100 p-5 text-sm">
-          {sms.problem && <p className="rounded-md bg-rose-50 px-3 py-2 text-rose-700"><b>Check your Twilio keys in Vercel:</b> {sms.problem}</p>}
+          {sms.problem && <p className="rounded-md bg-rose-50 px-3 py-2 text-rose-700"><b>Check your texting keys in Vercel:</b> {sms.problem}</p>}
           {sms.blocked && <p className="rounded-md bg-amber-50 px-3 py-2 text-amber-800">This is a preview site, so it won&apos;t text customers.</p>}
           {sms.configured ? (
             <>
@@ -155,19 +155,8 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
               <TestTextForm defaultTo={settings.phone} />
             </>
           ) : (
-            <p className="text-slate-600">Until this is set up, every text button opens your phone&apos;s Messages app with the text filled in, just like now.</p>
+            <p className="text-slate-600">Your business number is moving to Quo. Once it&apos;s there, texts will go out from it automatically. Until then, every text button opens your phone&apos;s Messages app with the text filled in, just like now.</p>
           )}
-          <details className="rounded-md border border-slate-100 p-3" open={!sms.configured}>
-            <summary className="cursor-pointer font-semibold text-ink">Setup steps</summary>
-            <ol className="mt-3 list-decimal space-y-3 pl-5 text-slate-600">
-              <li>Sign up at <a className="text-brand underline" href="https://www.twilio.com/try-twilio" target="_blank">twilio.com</a> and upgrade from the free trial (add a card).</li>
-              <li>Buy a local number with SMS (Phone Numbers › Buy a number).</li>
-              <li>Start <b>A2P 10DLC</b> registration right away (Messaging › Regulatory Compliance): register Quickwash as a business brand, then a campaign for &quot;customer care / appointment reminders&quot;. Approval can take a few days to a few weeks, and US carriers block texts until it&apos;s approved. For the opt-in, point them to your booking page {code(`${origin}/book`)} (the line under the phone field says giving a number means agreeing to appointment texts) and use {code(`${origin}/privacy`)} for the privacy policy and {code(`${origin}/terms`)} for the terms.</li>
-              <li>Create a <b>Messaging Service</b>, add your number to it and link it to the campaign. Under its Integration settings, set incoming messages to go to {code(`${origin}/api/twilio/inbound`)}</li>
-              <li>In Vercel add {code("TWILIO_ACCOUNT_SID")}, {code("TWILIO_AUTH_TOKEN")} and {code("TWILIO_MESSAGING_SERVICE_SID")} (starts with MG) for Production, then redeploy. {sms.configured ? done : null}</li>
-              <li>For day-before reminders, also add {code("CRON_SECRET")} (any long random text). {process.env.CRON_SECRET ? done : null}</li>
-            </ol>
-          </details>
         </div>
       </section>
 

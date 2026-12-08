@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { onMyWay } from "./actions";
 
-/** With Twilio set up the text goes out from the app; otherwise it opens Messages with the text filled in. */
+/** With texting connected the text goes out from the app; otherwise it opens Messages with the text filled in. */
 export function OmwButton({ jobId, href, live }: { jobId: string; href?: string; live?: boolean }) {
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [err, setErr] = useState("");

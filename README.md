@@ -17,7 +17,7 @@ Business portal for Quickwash mobile detailing: a lighter, cheaper replacement f
 | Settings | `/admin/settings` | Hours, open days, drive buffer between jobs, default equipment checklist (Preferences > Job). |
 | Worker app | `/worker` | Phone-first: today's jobs, next 7 days, earnings, equipment checklist (blocks Complete when required), notes, start/complete. |
 
-Texts ("On my way", reminders) open the phone's Messages app with the text pre-filled, so there's no SMS bill. Automated texting (Twilio) and card payments (Square/Stripe) are planned next.
+Texts ("On my way", reminders) open the phone's Messages app with the text pre-filled, so there's no SMS bill. Automated texting will go through the business number on Quo once it is connected.
 
 ## Run locally
 

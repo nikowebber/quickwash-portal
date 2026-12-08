@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "SMS Opt-In | Quickwash" };
 const BRAND = "Quickwash";
 
 /**
- * Plain, no-JavaScript page for carrier / Twilio A2P 10DLC review showing exactly how customers opt in
+ * Plain, no-JavaScript page for carrier / A2P 10DLC review showing exactly how customers opt in
  * to texts on the booking page (/book is a multi-step form that automated checkers can't get through).
  */
 export default function SmsOptIn() {
