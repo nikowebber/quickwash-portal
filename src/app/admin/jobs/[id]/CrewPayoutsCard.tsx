@@ -4,18 +4,21 @@ import { defaultRate, jobSplit } from "@/lib/payouts";
 import { EditCard, Field } from "@/components/EditCard";
 import { saveJobPayouts } from "../../actions";
 
+type Person = { id: string; name: string; color: string; payRate: number };
 type Job = Omit<Parameters<typeof jobSplit>[0], "assignments"> & { id: string; assignments: { userId: string; rate: number; rateCustom: boolean; user: { name: string; color: string; payRate: number } }[] };
 
-/** Who gets what from this job: Quickwash's cut, each person's commission, and the tip split. */
-export function PayoutsCard({ job }: { job: Job }) {
+/** Crew & payouts: who is on the job and what each of them gets, plus Quickwash's cut and the tip split. */
+export function CrewPayoutsCard({ job, workers }: { job: Job; workers: Person[] }) {
   const s = jobSplit(job);
   const n = job.assignments.length;
+  // Everyone who can be assigned, plus anyone already on the job who has since been deactivated.
+  const people = [...workers, ...job.assignments.filter((a) => !workers.some((w) => w.id === a.userId)).map((a) => ({ id: a.userId, ...a.user }))];
   const off = s.allocated - 100;
   const crewTotal = s.shares.reduce((x, r) => x + r.total, 0);
 
   return (
     <EditCard
-      title="Payouts"
+      title="Crew & payouts"
       hint="(% of the job total)"
       action={saveJobPayouts}
       right={s.paidOff
@@ -39,7 +42,7 @@ export function PayoutsCard({ job }: { job: Job }) {
               <b className="text-[15px]">{money(r.total)}</b>
             </div>
           ))}
-          {!n && <p className="py-2.5 text-[15px] text-muted">Nobody is assigned yet. Add people under Schedule.</p>}
+          {!n && <p className="py-2.5 text-[15px] text-muted">Nobody is assigned yet. Tap Edit to add crew.</p>}
           {n > 0 && off !== 0 && (
             <p className="mt-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
               Shares add up to {s.allocated}%, not 100%. {off < 0 ? `${-off}% (${money(Math.round((s.base * -off) / 100))}) isn't going to anyone.` : `That's ${off}% (${money(Math.round((s.base * off) / 100))}) more than the job total.`}
@@ -51,14 +54,27 @@ export function PayoutsCard({ job }: { job: Job }) {
       form={
         <>
           <input type="hidden" name="id" value={job.id} />
+          <input type="hidden" name="crew" value="1" />
           <Field label="Quickwash cut (%)"><input name="businessRate" type="number" min={0} max={100} inputMode="numeric" defaultValue={job.businessRate} /></Field>
-          {job.assignments.map((a) => (
-            <Field key={a.userId} label={`${a.user.name} (%)`}>
-              <input name={`rate_${a.userId}`} type="number" min={0} max={100} inputMode="numeric" defaultValue={a.rate} placeholder={String(defaultRate(n, job.businessRate, a.user.payRate))} />
-            </Field>
-          ))}
-          {!n && <p className="text-sm text-muted">Assign people under Schedule first.</p>}
-          <p className="text-xs text-muted">Each person gets their % of the job total (after discounts, before tax). Tips are always split evenly. Clear a box to go back to that person&apos;s default{n === 1 ? ` (alone on a job: everything but Quickwash's cut)` : ""}.</p>
+          <div>
+            <div className="label">Crew</div>
+            {people.map((w) => {
+              const a = job.assignments.find((x) => x.userId === w.id);
+              return (
+                <div key={w.id} className="group flex items-center gap-3 border-b border-slate-100 py-2 last:border-0">
+                  <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-[15px]">
+                    <input type="checkbox" name="assignee" value={w.id} defaultChecked={Boolean(a)} className="h-5 w-5 shrink-0 accent-[var(--color-brand)]" />
+                    <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: w.color }} />
+                    <span className="truncate">{w.name}</span>
+                  </label>
+                  <Field label="%" className="w-20 shrink-0 opacity-40 group-has-[:checked]:opacity-100">
+                    <input name={`rate_${w.id}`} type="number" min={0} max={100} inputMode="numeric" aria-label={`${w.name} (%)`} defaultValue={a?.rate} placeholder={String(a ? defaultRate(n, job.businessRate, w.payRate) : w.payRate)} />
+                  </Field>
+                </div>
+              );
+            })}
+          </div>
+          <p className="text-xs text-muted">Each person gets their % of the job total (after discounts, before tax). Tips are always split evenly. Tick who&apos;s on the job. Clear a % box to go back to that person&apos;s default{n === 1 ? ` (alone on a job: everything but Quickwash's cut)` : ""}.</p>
         </>
       }
     />

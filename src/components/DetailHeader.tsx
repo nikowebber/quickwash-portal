@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Icon } from "./Icon";
 
-export type Section = { key: string; label: string; href: string; count?: number };
+export type Section = { key: string; label: string; href: string; count?: number | string; /** Count shown in amber, e.g. a Required checklist with items left. */ alert?: boolean };
 
 /** Header for a record (job, customer, service…): back, title, actions, then its sections as tabs. */
 export function DetailHeader({ title, back, sections, current, actions, sub }: {
@@ -22,7 +22,7 @@ export function DetailHeader({ title, back, sections, current, actions, sub }: {
         <nav className="no-scrollbar -mb-px flex overflow-x-auto px-3 md:px-4">
           {sections.map((s) => (
             <Link key={s.key} href={s.href} className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 pb-2.5 pt-1 text-sm font-medium ${s.key === cur?.key ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"}`}>
-              {s.label}{s.count ? <span className={`rounded-full px-1.5 text-[11px] leading-[18px] ${s.key === cur?.key ? "bg-black/[0.07]" : "bg-slate-100"}`}>{s.count}</span> : null}
+              {s.label}{s.count ? <span className={`rounded-full px-1.5 text-[11px] tabular-nums leading-[18px] ${s.alert ? "bg-amber-100 text-amber-800" : s.key === cur?.key ? "bg-black/[0.07]" : "bg-slate-100"}`}>{s.count}</span> : null}
             </Link>
           ))}
         </nav>
