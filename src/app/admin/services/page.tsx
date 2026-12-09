@@ -2,7 +2,6 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { money } from "@/lib/format";
 import { Icon } from "@/components/Icon";
-import { TagBadges } from "@/components/Tags";
 import { deleteCategory, moveItem, saveCategory, toggleServiceFlag } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +21,7 @@ function Move({ id, kind, first, last }: { id: string; kind: "category" | "servi
 export default async function ServicesPage({ searchParams }: { searchParams: Promise<{ open?: string; newcat?: string }> }) {
   const { open, newcat } = await searchParams;
   const cats = await db.serviceCategory.findMany({
-    include: { services: { orderBy: [{ sort: "asc" }, { name: "asc" }], include: { tags: true } } },
+    include: { services: { orderBy: [{ sort: "asc" }, { name: "asc" }] } },
     orderBy: [{ sort: "asc" }, { name: "asc" }],
   });
   const withPhoto = new Set((await db.service.findMany({ where: { photo: { not: null } }, select: { id: true } })).map((s) => s.id));
@@ -64,7 +63,6 @@ export default async function ServicesPage({ searchParams }: { searchParams: Pro
                     {s.durationMins > 0 && <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-sm text-muted">{s.durationMins} min</span>}
                   </div>
                   {s.description && <p className="mt-1 line-clamp-2 text-sm text-muted">{s.description}</p>}
-                  {s.tags.length > 0 && <div className="mt-1"><TagBadges tags={s.tags} small /></div>}
                 </Link>
                 <form action={toggleServiceFlag} className="flex shrink-0 flex-col items-end gap-1 pt-1">
                   <input type="hidden" name="id" value={s.id} /><input type="hidden" name="flag" value="bookable" />
