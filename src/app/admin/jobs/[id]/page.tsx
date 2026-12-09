@@ -1,3 +1,4 @@
+import { AddressInput } from "@/components/AddressInput";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -322,7 +323,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                     <Field label="Estimated duration (minutes)"><input name="durationMins" type="number" step={15} defaultValue={job.durationMins} /></Field>
                     <Toggle name="allDay" label="All day" defaultChecked={job.allDay} />
                     <Toggle name="mobile" label="Mobile (we go to them)" defaultChecked={job.mobile} />
-                    <Field label="Address"><input name="address" defaultValue={job.address ?? ""} /></Field>
+                    <AddressInput label="Address" name="address" defaultValue={job.address ?? ""} />
                     {job.status === "COMPLETED" && (
                       <Field label="Completed on"><input type="datetime-local" name="completedAt" defaultValue={job.completedAt ? format(toLocal(job.completedAt), "yyyy-MM-dd'T'HH:mm") : ""} /></Field>
                     )}

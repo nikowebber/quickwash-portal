@@ -5,6 +5,8 @@ import { addDays, format } from "date-fns";
 import { moneyShort as money } from "@/lib/format";
 import { minsLabel } from "@/lib/time";
 import { getSlots, submitBooking } from "./actions";
+import { AddressInput } from "@/components/AddressInput";
+import { isStaleDeploy } from "@/lib/staleDeploy";
 
 type Svc = { id: string; name: string; description: string | null; priceStandard: number; priceLarge: number | null; isPackage: boolean; durationMins: number };
 
@@ -53,13 +55,19 @@ export function BookingFlow({ services, today, daysOut, openDays, phone, busines
   function submit(fd: FormData) {
     setError("");
     start(async () => {
-      const r = await submitBooking({
+      let r: Awaited<ReturnType<typeof submitBooking>>;
+      try {
+        r = await submitBooking({
         serviceIds: ids, size, date, minutes: minutes!,
         name: String(fd.get("name")), phone: String(fd.get("phone")), email: String(fd.get("email") ?? ""),
-        address: String(fd.get("address")), year: String(fd.get("year") ?? ""), make: String(fd.get("make")),
+        address: String(fd.get("address")), addressConfirmed: fd.get("addressConfirmed") === "on", year: String(fd.get("year") ?? ""), make: String(fd.get("make")),
         model: String(fd.get("model") ?? ""), color: String(fd.get("color") ?? ""), notes: String(fd.get("notes") ?? ""),
         website: String(fd.get("website") ?? ""),
-      });
+        });
+      } catch (err) {
+        setError(isStaleDeploy(err) ? "This page is out of date. Please reload it and book again." : "Couldn't book. Check your connection and try again.");
+        return;
+      }
       if (r.ok) { setDone(r.number); setAppointment(r.appointment); }
       else setError(r.error);
     });
@@ -141,7 +149,7 @@ export function BookingFlow({ services, today, daysOut, openDays, phone, busines
               <p className="mt-1 px-1 text-[11px] leading-snug text-slate-400">{SMS_CONSENT_TEXT(business)} <a href={SMS_TERMS_PATH} target="_blank" className="underline">Terms</a> · <a href="/privacy" target="_blank" className="underline">Privacy</a></p>
             </div>
             <input name="email" type="email" placeholder="Email" className="input sm:col-span-2" autoComplete="email" />
-            <input name="address" required placeholder="Where should we come? (street, town) *" className="input sm:col-span-2" autoComplete="street-address" />
+            <div className="sm:col-span-2"><AddressInput name="address" required strict placeholder="Where should we come? (street, town) *" /></div>
             <div className="grid grid-cols-4 gap-2 sm:col-span-2">
               <input name="year" placeholder="Year" className="input" inputMode="numeric" />
               <input name="make" required placeholder="Make *" className="input" />

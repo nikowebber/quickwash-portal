@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Icon } from "./Icon";
+import { isStaleDeploy, STALE_MESSAGE } from "@/lib/staleDeploy";
 
 /**
  * Card that reads like a summary until you tap Edit, then turns into a form in place.
@@ -58,7 +59,7 @@ export function EditCard({
             setEditing(false);
             router.refresh();
           } catch (err) {
-            setError(err instanceof Error && err.message && !err.message.includes("NEXT_") ? err.message : "Couldn't save. Check your connection and try again.");
+            setError(isStaleDeploy(err) ? STALE_MESSAGE : err instanceof Error && err.message && !err.message.includes("NEXT_") ? err.message : "Couldn't save. Check your connection and try again.");
           }
         });
       }}

@@ -1,3 +1,4 @@
+import { AddressInput } from "@/components/AddressInput";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
@@ -79,7 +80,7 @@ function Branding({ s }: { s: S }) {
           <Field label="Business Name"><input name="businessName" defaultValue={s.businessName} /></Field>
           <Field label="Business Phone Number"><input name="phone" type="tel" defaultValue={s.phone} /></Field>
           <Field label="Email"><input name="email" type="email" defaultValue={s.email} /></Field>
-          <Field label="Address"><input name="address" defaultValue={s.address} /></Field>
+          <AddressInput label="Address" name="address" defaultValue={s.address} />
           <Field label="Website"><input name="website" defaultValue={s.website} /></Field>
           <Field label="Tagline"><input name="tagline" defaultValue={s.tagline} /></Field>
         </>}
