@@ -12,7 +12,7 @@ import { DetailHeader } from "@/components/DetailHeader";
 import { EditCard, Field, FlagRow, InfoRow, Toggle } from "@/components/EditCard";
 import { Icon } from "@/components/Icon";
 import {
-  deleteFeeDiscount, deleteTag, deleteTaxRate, saveFeeDiscount, savePrefs, saveTag, saveTaxRate, uploadLogo,
+  deleteFeeDiscount, deleteTaxRate, saveFeeDiscount, savePrefs, saveTaxRate, uploadLogo,
 } from "../../actions";
 import { PREF_SECTIONS } from "../sections";
 import { requireOwner } from "@/lib/auth";
@@ -50,7 +50,6 @@ export default async function PrefSection({ params }: { params: Promise<{ sectio
         {section === "notifications" && <Notifications s={s} />}
         {section === "proposal" && <Proposal s={s} t={t} />}
         {section === "payment" && <Payment s={s} />}
-        {section === "tags" && <Tags />}
         {section === "pdf" && <Pdf s={s} />}
         {section === "tax" && <Tax />}
         {section === "urls" && <Urls s={s} />}
@@ -397,38 +396,6 @@ function Payment({ s }: { s: S }) {
         </>}
       />
     </>
-  );
-}
-
-async function Tags() {
-  const tags = await db.tag.findMany({ orderBy: [{ sort: "asc" }, { name: "asc" }], include: { _count: { select: { customers: true, jobs: true, services: true } } } });
-  return (
-    <section className="card">
-      <h2 className="h-card px-4 pb-2 pt-4">Tags</h2>
-      {tags.map((t) => (
-        <details key={t.id} className="group border-t border-slate-100">
-          <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 hover:bg-slate-50">
-            <span className="rounded px-2 py-0.5 text-[13px] font-medium text-white" style={{ background: t.color }}>{t.name}</span>
-            <span className="flex-1 text-right text-xs text-muted">{t._count.customers} customers · {t._count.jobs} jobs</span>
-            <Icon name="chevron" className="h-4 w-4 text-slate-400 transition group-open:rotate-90" />
-          </summary>
-          <div className="flex flex-wrap items-end gap-2 bg-slate-50 px-4 py-3">
-            <form action={saveTag} className="flex flex-1 flex-wrap items-end gap-2">
-              <input type="hidden" name="id" value={t.id} />
-              <Field label="Name" className="min-w-0 flex-1"><input name="name" defaultValue={t.name} required /></Field>
-              <Field label="Color" className="w-20"><input name="color" type="color" defaultValue={t.color} className="h-[46px] !p-1" /></Field>
-              <button className="btn-primary h-[46px]">Save</button>
-            </form>
-            <form action={deleteTag}><input type="hidden" name="id" value={t.id} /><ConfirmButton message={`Delete the ${t.name} tag? It's removed from everything that has it.`} className="btn-text h-[46px] text-rose-600">Delete</ConfirmButton></form>
-          </div>
-        </details>
-      ))}
-      <form action={saveTag} className="flex flex-wrap items-end gap-2 border-t border-slate-100 px-4 py-4">
-        <Field label="Add a tag" className="min-w-0 flex-1"><input name="name" required placeholder="e.g. Fleet" /></Field>
-        <Field label="Color" className="w-20"><input name="color" type="color" defaultValue="#3a87de" className="h-[46px] !p-1" /></Field>
-        <button className="btn-primary h-[46px]">Add</button>
-      </form>
-    </section>
   );
 }
 

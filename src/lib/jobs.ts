@@ -26,7 +26,6 @@ export const jobInclude = {
   payments: { orderBy: { paidAt: "asc" as const } },
   assignments: { include: { user: true } },
   adjustments: true,
-  tags: true,
 } as const;
 
 export function vehicleLabel(v: { year?: string | null; make: string; model: string; color?: string | null }) {

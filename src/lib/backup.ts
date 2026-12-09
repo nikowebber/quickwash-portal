@@ -44,7 +44,7 @@ async function allTables(includePhotos: boolean) {
 
 export async function buildBackup({ includePhotos = false } = {}) {
   const [customers, jobs, services, payouts] = await Promise.all([
-    db.customer.findMany({ include: { vehicles: true, tags: true, jobs: { select: { id: true } } }, orderBy: { name: "asc" } }),
+    db.customer.findMany({ include: { vehicles: true, jobs: { select: { id: true } } }, orderBy: { name: "asc" } }),
     db.job.findMany({ include: jobInclude, orderBy: { number: "asc" } }),
     db.service.findMany({ select: { name: true, priceStandard: true, priceLarge: true, durationMins: true, active: true, category: { select: { name: true } } }, orderBy: { name: "asc" } }),
     db.payout.findMany({ include: { user: { select: { name: true } } }, orderBy: { paidAt: "asc" } }),
@@ -56,8 +56,8 @@ export async function buildBackup({ includePhotos = false } = {}) {
     {
       name: "customers.csv",
       data: csv(
-        ["Name", "Phone", "Email", "Address", "City", "Company", "Stage", "Tags", "Gets texts", "Jobs", "Notes", "Source", "Added"],
-        customers.map((c) => [c.name, c.phone, c.email, c.address, c.city, c.company, c.stage, c.tags.map((t) => t.name).join("; "), c.smsConsent ? "yes" : "no", c.jobs.length, c.notes, c.source, fmtDate(c.createdAt, "yyyy-MM-dd")]),
+        ["Name", "Phone", "Email", "Address", "City", "Company", "Stage", "Gets texts", "Jobs", "Notes", "Source", "Added"],
+        customers.map((c) => [c.name, c.phone, c.email, c.address, c.city, c.company, c.stage, c.smsConsent ? "yes" : "no", c.jobs.length, c.notes, c.source, fmtDate(c.createdAt, "yyyy-MM-dd")]),
       ),
     },
     {
