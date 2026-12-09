@@ -5,7 +5,7 @@ type Ctx = { businessName: string; customerName: string; scheduledAt?: Date | nu
 
 export const DEFAULT_TEMPLATES = {
   onMyWay: "Hi {first}, this is {business}! We're on our way to you now. See you soon!",
-  reminder: "Hi {first}, reminder from {business}: your detail is scheduled for {date} at {time}. Reply here with any questions!",
+  reminder: "Hi {first}, reminder from {business}: your detail is scheduled for {date} at {time}. Please confirm your appointment here: {confirm}",
   invoice: "Hi {first}, thanks for choosing {business}! Your total is {total}. You can view and pay here: {link}",
   msgScheduled: "Hi {first}, {business} has scheduled your appointment for {date} at {time}. Please confirm here: {confirm}",
   msgCompleted: "Hi {first}, your vehicle is all done! Thanks for choosing {business}.",

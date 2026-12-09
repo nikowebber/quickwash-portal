@@ -56,7 +56,7 @@ export function ReminderRow({ rkey, label, info, body, on, jobId, defaultOn, ove
         )}
         {error && <p className="mt-1 text-xs text-rose-600">Couldn&apos;t save. Try again.</p>}
         {note}
-        {preview && <p className="mt-2 whitespace-pre-line rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm">{body}</p>}
+        {preview && <p className="mt-2 whitespace-pre-line [overflow-wrap:anywhere] rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm">{body}</p>}
       </div>
       <div className="flex shrink-0 items-center gap-1">
         {send}

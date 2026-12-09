@@ -355,7 +355,7 @@ model Settings {
   depositValue  Int    @default(0) // percent, or cents when fixed
   invoiceTerms  String @default("Payment is due when the service is complete. Thank you!")
   onMyWay       String @default("Hi {first}, this is {business}! We're on our way to you now. See you soon!")
-  reminder      String @default("Hi {first}, reminder from {business}: your detail is scheduled for {date} at {time}. Reply here with any questions!")
+  reminder      String @default("Hi {first}, reminder from {business}: your detail is scheduled for {date} at {time}. Please confirm your appointment here: {confirm}")
   invoice       String @default("Hi {first}, thanks for choosing {business}! Your total is {total}. You can view and pay here: {link}")
   primaryColor  String @default("#3a87de")
   logo          Bytes?
