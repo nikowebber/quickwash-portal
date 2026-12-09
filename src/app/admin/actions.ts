@@ -213,12 +213,8 @@ export async function updateJobSchedule(fd: FormData) {
       ...(completed ? { completedAt: fromLocal(completed.slice(0, 10), Number(completed.slice(11, 13)) * 60 + Number(completed.slice(14, 16))) } : {}),
     },
   });
-  // Keep the rates of people who stay on the job; newcomers start at their default
-  const assignees = [...new Set(fd.getAll("assignee").map(String))];
-  await db.jobAssignment.deleteMany({ where: { jobId: id, userId: { notIn: assignees } } });
-  const fresh = assignees.filter((u) => !before.crew.includes(u));
-  if (fresh.length) await db.jobAssignment.createMany({ data: fresh.map((userId) => ({ jobId: id, userId })) });
-  await applyDefaultRates(id);
+  // Crew is picked on the Crew & payouts card now; older forms that still send assignees keep working.
+  if (fd.has("crew")) await setJobCrew(id, fd, before.crew);
   after(() => onScheduleChanged(id, before, me.uid));
   revalidatePath("/admin", "layout");
 }
@@ -309,7 +305,7 @@ export async function setJobStatus(fd: FormData) {
   if (status === "COMPLETED") {
     // Like Urable: a Required checklist has to be fully checked before the job can be Completed.
     const j = await db.job.findUniqueOrThrow({ where: { id }, select: { status: true, checklistRequired: true, checklist: { select: { done: true } } } });
-    if (j.status !== "COMPLETED" && j.checklistRequired && checklistLeft(j.checklist)) redirect(`/admin/jobs/${id}?ckerr=1#checklist`);
+    if (j.status !== "COMPLETED" && j.checklistRequired && checklistLeft(j.checklist)) redirect(`/admin/jobs/${id}?tab=checklist&ckerr=1`);
   }
   const now = new Date();
   await db.job.update({
@@ -410,10 +406,26 @@ export async function updateDiscount(fd: FormData) {
 const pct = (v: FormDataEntryValue | null) => Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
 
 /** Payouts card on a job: Quickwash's cut and each person's commission rate for this job. */
+/** Who is on the job. Keeps the rates of people who stay; newcomers start at their default. */
+async function setJobCrew(id: string, fd: FormData, current: string[]) {
+  const assignees = [...new Set(fd.getAll("assignee").map(String))];
+  await db.jobAssignment.deleteMany({ where: { jobId: id, userId: { notIn: assignees } } });
+  const fresh = assignees.filter((u) => !current.includes(u));
+  if (fresh.length) await db.jobAssignment.createMany({ data: fresh.map((userId) => ({ jobId: id, userId })) });
+  await applyDefaultRates(id);
+}
+
+/** Crew & payouts card: who is on the job, Quickwash's cut and each person's %. */
 export async function saveJobPayouts(fd: FormData) {
-  await requireOwner();
+  const me = await requireOwner();
   const id = String(fd.get("id"));
   const businessRate = pct(fd.get("businessRate"));
+  if (fd.has("crew")) {
+    const prev = await db.job.findUniqueOrThrow({ where: { id }, select: { scheduledAt: true, assignments: { select: { userId: true } } } });
+    const before = { scheduledAt: prev.scheduledAt, crew: prev.assignments.map((a) => a.userId) };
+    await setJobCrew(id, fd, before.crew);
+    after(() => onScheduleChanged(id, before, me.uid));
+  }
   const job = await db.job.update({ where: { id }, data: { businessRate }, include: { assignments: { include: { user: true } } } });
   for (const a of job.assignments) {
     const v = fd.get(`rate_${a.userId}`);

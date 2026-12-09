@@ -23,7 +23,7 @@ import { StatusStepper } from "@/components/StatusStepper";
 import { TagBadges } from "@/components/Tags";
 import { jobTitle } from "@/components/JobCard";
 import { PaymentsTab } from "./PaymentsTab";
-import { PayoutsCard } from "./PayoutsCard";
+import { CrewPayoutsCard } from "./CrewPayoutsCard";
 import { TextAction } from "@/components/TextAction";
 import { textsLive } from "@/lib/sms";
 import { appointmentPath, appointmentToken } from "@/lib/appointment";
@@ -89,6 +89,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
   const sections = [
     { key: "overview", label: "Overview", href: base },
     { key: "payments", label: "Payments", href: `${base}?tab=payments`, count: job.payments.length },
+    { key: "checklist", label: "Checklist", href: `${base}?tab=checklist`, count: job.checklist.length ? `${doneCount}/${job.checklist.length}` : undefined, alert: job.checklistRequired && checkLeft > 0 },
     { key: "inspections", label: "Inspections", href: `${base}?tab=inspections`, count: job.inspections.length },
     { key: "photos", label: "Photos", href: `${base}?tab=photos`, count: job.photos.length },
     { key: "notes", label: "Notes", href: `${base}?tab=notes`, count: job.notes.length + (job.customerNotes || job.internalNotes ? 1 : 0) },
@@ -267,30 +268,6 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                   </>
                 }
               />
-              {/* Equipment checklist (Urable: Checklist with a Required switch) */}
-              <div id="checklist" className="scroll-mt-20">
-                {sp.ckerr && checkLeft > 0 && job.checklistRequired && <p className="mb-2 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{checklistBlockMessage(checkLeft)}</p>}
-                <EditCard
-                  key={job.checklist.map((i) => i.id + i.label + i.indent).join("|")}
-                  title="Equipment checklist"
-                  action={saveJobChecklist}
-                  bodyClass="px-4 pb-2"
-                  right={job.checklist.length > 0 && <>
-                    <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${job.checklistRequired ? "bg-ink text-white" : "bg-white text-[#52525b] ring-1 ring-[#d4d4d8]"}`}>{job.checklistRequired ? "Required" : "Optional"}</span>
-                    <span className="text-sm font-semibold tabular-nums text-[#09090b]">{doneCount}/{job.checklist.length}</span>
-                  </>}
-                  view={job.checklist.length
-                    ? <JobChecklist items={checkItems(job.checklist)} toggle={setChecklistItem} meName={me?.name?.split(" ")[0] ?? "You"} />
-                    : <p className="py-2.5 text-[15px] text-muted">No checklist on this job. Tap Edit to add items or load the default list.</p>}
-                  form={
-                    <>
-                      <input type="hidden" name="jobId" value={job.id} />
-                      <Toggle name="checklistRequired" label="Required" hint="Crew can't complete the job until every item is checked." defaultChecked={job.checklistRequired} />
-                      <ChecklistEditor name="checklist" initial={job.checklist.map((i) => ({ id: i.id, label: i.label, indent: i.indent }))} defaults={parseChecklist(settings.defaultChecklist)} />
-                    </>
-                  }
-                />
-              </div>
             </div>
 
             <div className="space-y-3">
@@ -305,12 +282,6 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                     <div className="flex items-baseline gap-3 border-b border-slate-100 py-2.5"><span className="kv-label w-14">Start</span><span className="kv-value">{job.scheduledAt ? `${fmtDate(job.scheduledAt, "M/d/yy")}, ${job.allDay ? "All day" : fmtTime(job.scheduledAt)}` : <span className="text-muted">Not scheduled</span>}</span></div>
                     <div className="flex items-baseline gap-3 border-b border-slate-100 py-2.5"><span className="kv-label w-14">End</span><span className="kv-value">{end && !job.allDay ? `${fmtDate(end, "M/d/yy")}, ${fmtTime(end)}` : <span className="text-muted">—</span>}</span></div>
                     {job.address && <div className="flex items-baseline gap-3 border-b border-slate-100 py-2.5"><span className="kv-label w-14">Where</span><span className="kv-value">{job.address}</span></div>}
-                    <div className="band -mx-4 mt-2 px-4 py-1.5">Assigned</div>
-                    {job.assignments.length ? job.assignments.map((a) => (
-                      <div key={a.userId} className="flex items-center gap-3 border-b border-slate-100 py-2.5 last:border-0">
-                        <span className="flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold text-white" style={{ background: a.user.color }}>{a.user.name.slice(0, 1)}</span>{a.user.name}
-                      </div>
-                    )) : <p className="py-2.5 text-[15px] text-muted">Nobody yet</p>}
                   </>
                 }
                 form={
@@ -327,20 +298,11 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                     {job.status === "COMPLETED" && (
                       <Field label="Completed on"><input type="datetime-local" name="completedAt" defaultValue={job.completedAt ? format(toLocal(job.completedAt), "yyyy-MM-dd'T'HH:mm") : ""} /></Field>
                     )}
-                    <div>
-                      <div className="label">Assigned</div>
-                      {workers.map((w) => (
-                        <label key={w.id} className="flex items-center gap-3 border-b border-slate-100 py-2 text-[15px] last:border-0">
-                          <input type="checkbox" name="assignee" value={w.id} defaultChecked={job.assignments.some((a) => a.userId === w.id)} className="h-5 w-5 accent-[var(--color-brand)]" />
-                          <span className="h-3 w-3 rounded-full" style={{ background: w.color }} /> {w.name}
-                        </label>
-                      ))}
-                    </div>
                   </>
                 }
               />
 
-              <PayoutsCard job={job} />
+              <CrewPayoutsCard job={job} workers={workers} />
 
               {/* Tags */}
               <EditCard
@@ -417,6 +379,34 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                 }
               />
             </div>
+          </div>
+        </div>
+      )}
+
+      {tab === "checklist" && (
+        <div className="mx-auto max-w-3xl space-y-3">
+          <div id="checklist" className="scroll-mt-20">
+            {sp.ckerr && checkLeft > 0 && job.checklistRequired && <p className="mb-2 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{checklistBlockMessage(checkLeft)}</p>}
+            <EditCard
+              key={job.checklist.map((i) => i.id + i.label + i.indent).join("|")}
+              title="Equipment checklist"
+              action={saveJobChecklist}
+              bodyClass="px-4 pb-2"
+              right={job.checklist.length > 0 && <>
+                <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${job.checklistRequired ? "bg-ink text-white" : "bg-white text-[#52525b] ring-1 ring-[#d4d4d8]"}`}>{job.checklistRequired ? "Required" : "Optional"}</span>
+                <span className="text-sm font-semibold tabular-nums text-[#09090b]">{doneCount}/{job.checklist.length}</span>
+              </>}
+              view={job.checklist.length
+                ? <JobChecklist items={checkItems(job.checklist)} toggle={setChecklistItem} meName={me?.name?.split(" ")[0] ?? "You"} />
+                : <p className="py-2.5 text-[15px] text-muted">No checklist on this job. Tap Edit to add items or load the default list.</p>}
+              form={
+                <>
+                  <input type="hidden" name="jobId" value={job.id} />
+                  <Toggle name="checklistRequired" label="Required" hint="Crew can't complete the job until every item is checked." defaultChecked={job.checklistRequired} />
+                  <ChecklistEditor name="checklist" initial={job.checklist.map((i) => ({ id: i.id, label: i.label, indent: i.indent }))} defaults={parseChecklist(settings.defaultChecklist)} />
+                </>
+              }
+            />
           </div>
         </div>
       )}
