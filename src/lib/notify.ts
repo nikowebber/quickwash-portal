@@ -8,14 +8,15 @@ import { autoOn, reminderFor, type ReminderKey } from "./reminders";
 import { pushToUsers, type PushMessage } from "./push";
 import { getSettings } from "./settings";
 import { appOrigin, sendText, textsLive } from "./sms";
+import { appointmentPath, appointmentToken } from "./appointment";
 
 /**
  * Everything that pings someone when something happens in the portal:
- * push alerts to the owner and crew, and (once Twilio is set up) automatic texts to customers.
+ * push alerts to the owner and crew, and (once texting is connected) automatic texts to customers.
  * Call these from `after(() => ...)` so the screen doesn't wait on them. None of them throw.
  */
 
-type Pref = "pushBookings" | "pushSchedule" | "pushPayments" | "pushCrew" | "pushTexts";
+type Pref = "pushBookings" | "pushSchedule" | "pushPayments" | "pushCrew" | "pushTexts" | "pushConfirms";
 
 async function ownersWith(pref: Pref, except?: string | null) {
   const owners = await db.user.findMany({ where: { role: "OWNER", active: true, [pref]: true }, select: { id: true } });
@@ -47,9 +48,12 @@ const crewUrl = (j: { id: string }) => `/worker/jobs/${j.id}`;
 export async function jobText(job: LoadedJob, key: TemplateKey) {
   const st = await getSettings();
   const t = jobTotals(job);
-  return fill(templates(st)[key], {
+  const template = templates(st)[key];
+  // Only make the appointment link when the message uses it.
+  const confirm = template.includes("{confirm}") ? `${appOrigin()}${appointmentPath(await appointmentToken(job))}` : "";
+  return fill(template, {
     businessName: st.businessName, customerName: job.customer.name, scheduledAt: job.scheduledAt,
-    total: money(t.due || t.total), link: `${appOrigin()}/i/${job.id}`, review: st.reviewUrl,
+    total: money(t.due || t.total), link: `${appOrigin()}/i/${job.id}`, review: st.reviewUrl, confirm,
   });
 }
 
@@ -138,6 +142,17 @@ export function onStatusChanged(jobId: string, status: string, actorId: string, 
       await autoText(j, "msgCompleted", "completed");
       await autoText(j, "msgReview", "review");
     }
+  });
+}
+
+/** The customer tapped Confirm on their appointment page. */
+export function onAppointmentConfirmed(jobId: string) {
+  return safe("confirmed", async () => {
+    const j = await loadJob(jobId);
+    if (!j) return;
+    await pushToUsers(await ownersWith("pushConfirms"), {
+      title: `Appointment confirmed: ${j.customer.name}`, body: `${what(j)} · ${when(j.scheduledAt)}`, url: adminUrl(j), tag: `job-${j.id}`,
+    });
   });
 }
 

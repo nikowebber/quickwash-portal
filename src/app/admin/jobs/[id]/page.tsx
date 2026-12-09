@@ -25,6 +25,7 @@ import { PaymentsTab } from "./PaymentsTab";
 import { PayoutsCard } from "./PayoutsCard";
 import { TextAction } from "@/components/TextAction";
 import { textsLive } from "@/lib/sms";
+import { appointmentPath, appointmentToken } from "@/lib/appointment";
 import type { TemplateKey } from "@/lib/messages";
 import { autoOn, REMINDERS } from "@/lib/reminders";
 import { ReminderRow } from "@/components/ReminderRow";
@@ -77,7 +78,8 @@ export default async function JobPage({ params, searchParams }: { params: Promis
   const doneCount = job.checklist.filter((i) => i.done).length;
   const checkLeft = job.checklist.length - doneCount;
   const origin = `https://${h.get("host")}`;
-  const ctx = { businessName: settings.businessName, customerName: c.name, scheduledAt: job.scheduledAt, total: money(t.due || t.total), link: `${origin}/i/${job.id}`, review: settings.reviewUrl };
+  const apptPath = job.scheduledAt || job.confirmToken ? appointmentPath(await appointmentToken(job)) : null;
+  const ctx = { businessName: settings.businessName, customerName: c.name, scheduledAt: job.scheduledAt, total: money(t.due || t.total), link: `${origin}/i/${job.id}`, review: settings.reviewUrl, confirm: apptPath ? `${origin}${apptPath}` : "" };
   const tpl = templates(settings);
   const live = textsLive() && Boolean(c.phone) && c.smsConsent;
   const sentTexts = await db.textMessage.findMany({ where: { jobId: job.id, direction: "out" }, orderBy: { createdAt: "desc" }, take: 20 });
@@ -99,6 +101,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
       <summary className="list-none rounded-full p-2 hover:bg-slate-100" aria-label="More"><svg viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg></summary>
       <div className="absolute right-0 top-11 z-50 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white text-ink shadow-xl">
         <Link href={`/i/${job.id}`} target="_blank" className="flex items-center gap-3 border-b border-slate-100 px-4 py-3 hover:bg-slate-50"><Icon name="doc" className="h-5 w-5 text-slate-500" /> View {job.status === "QUOTE" ? "quote" : "invoice"}</Link>
+        {apptPath && <Link href={apptPath} target="_blank" className="flex items-center gap-3 border-b border-slate-100 px-4 py-3 hover:bg-slate-50"><Icon name="calendar" className="h-5 w-5 text-slate-500" /> View appointment page</Link>}
         {c.phone && <TextAction live={live} href={smsHref(c.phone, fill(tpl.invoice, ctx))} jobId={job.id} tkey="invoice" body={fill(tpl.invoice, ctx)} to={c.name} className="flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3 hover:bg-slate-50"><Icon name="send" className="h-5 w-5 text-slate-500" /> Text {job.status === "QUOTE" ? "quote" : "invoice"} link</TextAction>}
         {job.status !== "CANCELED" ? (
           <form action={setJobStatus}><input type="hidden" name="id" value={job.id} /><input type="hidden" name="status" value="CANCELED" />
@@ -129,6 +132,9 @@ export default async function JobPage({ params, searchParams }: { params: Promis
           <p className="text-center text-[15px] text-muted">
             {job.status === "COMPLETED" && job.completedAt ? <>Completed: <b className="text-ink">{fmtDate(job.completedAt, "M/d/yy")}, {fmtTime(job.completedAt)}</b></>
               : job.scheduledAt ? <>Scheduled: <b className="text-ink">{fmtDate(job.scheduledAt, "EEE M/d/yy")}, {fmtTime(job.scheduledAt)}</b></> : "Not scheduled yet"}
+            {settings.confirmOn && job.status === "SCHEDULED" && job.scheduledAt && (job.confirmedAt
+              ? <span className="chip ml-2 bg-emerald-100 text-emerald-800"><Icon name="check" className="h-3.5 w-3.5" /> Customer confirmed {fmtDate(job.confirmedAt, "M/d")}, {fmtTime(job.confirmedAt)}</span>
+              : <span className="chip ml-2 bg-slate-100 text-slate-600">{job.confirmViewedAt ? "Opened, not confirmed yet" : "Not confirmed yet"}</span>)}
             {job.source === "online" && <span className="chip ml-2 bg-gold/30 text-navy">Booked online</span>}
             {job.source === "urable" && <span className="chip ml-2 bg-slate-100 text-slate-600">From Urable</span>}
           </p>

@@ -4,7 +4,7 @@ import type { TemplateKey } from "@/lib/messages";
 import { sendJobText } from "@/lib/textActions";
 
 /**
- * A "send this text" control. With Twilio set up (live) it sends straight from the portal after a confirm;
+ * A "send this text" control. With texting connected (live) it sends straight from the portal after a confirm;
  * otherwise it's the old sms: link that opens the phone's Messages app.
  */
 export function TextAction({ live, href, jobId, tkey, body, to, className, children }: {

@@ -66,7 +66,7 @@ export async function workerStatus(fd: FormData) {
 }
 
 /**
- * "On my way" from the crew app. With Twilio set up the text goes straight to the customer;
+ * "On my way" from the crew app. With texting connected the text goes straight to the customer;
  * otherwise the button opens the phone's Messages app like before (texted: false).
  */
 export async function onMyWay(jobId: string): Promise<{ texted: boolean; error?: string }> {
