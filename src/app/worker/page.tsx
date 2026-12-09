@@ -9,6 +9,9 @@ import { Logo } from "@/components/Logo";
 import { logout } from "../login/actions";
 import { pushConfig } from "@/lib/push";
 import { PushBanner, PushCard } from "@/components/PushSetup";
+import { calendarLinks, calendarToken } from "@/lib/calendarFeed";
+import { siteOrigin } from "@/lib/loginLinks";
+import { CalendarFeedCard } from "@/components/CalendarFeedCard";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +28,7 @@ export default async function WorkerHome() {
     balance(s.uid),
   ]);
   const earned = bal.list.filter((e) => e.counted && e.paidAt >= startOfMonth(dayStart)).reduce((sum, e) => sum + e.share.total, 0);
+  const cal = s.role === "OWNER" ? null : calendarLinks(await siteOrigin(), await calendarToken(s.uid));
   const next14 = Array.from({ length: 7 }, (_, i) => addDays(new Date(today + "T12:00:00"), i));
 
   return (
@@ -74,6 +78,18 @@ export default async function WorkerHome() {
       <div className="rounded-lg border border-[#eaeaea] bg-white p-4">
         <p className="mb-2 text-sm text-muted">Get a ping when you&apos;re given a job, or one is moved or canceled.</p>
         <PushCard publicKey={pushConfig().publicKey} isOwner={s.role === "OWNER"} />
+      </div>
+
+      <h2 className="mb-2 mt-6 text-xs font-medium text-muted">Google Calendar</h2>
+      <div className="rounded-lg border border-[#eaeaea] bg-white p-4">
+        {cal ? (
+          <>
+            <p className="mb-3 text-sm text-muted">Put your Quickwash jobs in your own Google Calendar. Do it once from a computer; it then shows on your phone too. New or moved jobs can take a few hours to show.</p>
+            <CalendarFeedCard {...cal} owner={false} />
+          </>
+        ) : (
+          <p className="text-sm text-muted">Your calendar link (with every job) is on <Link href="/admin/integrations" className="font-medium text-ink underline underline-offset-4">Integrations</Link>.</p>
+        )}
       </div>
 
       <div className="mt-10 flex justify-center opacity-40"><Logo className="h-4" /></div>

@@ -11,6 +11,10 @@ import { smsConfig } from "@/lib/sms";
 import { emailConfig } from "@/lib/email";
 import { getSettings } from "@/lib/settings";
 import { db } from "@/lib/db";
+import { requireOwner } from "@/lib/auth";
+import { calendarLinks, calendarToken } from "@/lib/calendarFeed";
+import { siteOrigin } from "@/lib/loginLinks";
+import { CalendarFeedCard } from "@/components/CalendarFeedCard";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +36,8 @@ function SquareMark() {
 
 export default async function IntegrationsPage({ searchParams }: { searchParams: Promise<{ connected?: string; error?: string; disconnected?: string; detail?: string }> }) {
   const q = await searchParams;
+  const me = await requireOwner();
+  const cal = calendarLinks(await siteOrigin(), await calendarToken(me.uid));
   const cfg = squareConfig();
   const conn = cfg.configured ? await getConnection() : null;
   let locations: SqLocation[] = [];
@@ -110,6 +116,29 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
           </ol>
         </section>
       )}
+
+      {/* Google Calendar (private feed link) */}
+      <section className="card overflow-hidden">
+        <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-black text-white"><Icon name="calendar" className="h-7 w-7" /></div>
+          <div className="flex-1">
+            <h2 className="text-lg font-semibold">Google Calendar</h2>
+            <p className="text-sm text-slate-500">Every scheduled job shows up in your Google Calendar with the customer, services, vehicle, address and a link back to the job. Free, nothing to set up in Vercel. Crew add their own jobs from the bottom of their app.</p>
+          </div>
+          <span className="chip shrink-0 bg-emerald-50 text-emerald-700">Ready</span>
+        </div>
+        <div className="space-y-4 border-t border-slate-100 p-5 text-sm">
+          <CalendarFeedCard {...cal} owner />
+          <details className="rounded-md border border-slate-100 p-3">
+            <summary className="cursor-pointer font-semibold text-ink">How it works</summary>
+            <ul className="mt-3 list-disc space-y-2 pl-5 text-slate-600">
+              <li>Do this once on a computer: tap <b>Add to Google Calendar</b>, then <b>Add</b>. The Google Calendar phone app can&apos;t add calendars by link, but once it&apos;s added on a computer it shows on your phone too (if it doesn&apos;t, turn on <b>Sync</b> for &quot;Quickwash jobs&quot; in the app&apos;s settings).</li>
+              <li>Google checks the link on its own schedule, usually every few hours, so a job you just booked or moved can take a while to show. iPhone / Apple Calendar checks about every hour.</li>
+              <li>It&apos;s read-only: change jobs here in the portal, not in Google Calendar. Canceled jobs drop off, and jobs from the last 90 days stay on.</li>
+            </ul>
+          </details>
+        </div>
+      </section>
 
       {/* Push alerts */}
       <section className="card overflow-hidden">
