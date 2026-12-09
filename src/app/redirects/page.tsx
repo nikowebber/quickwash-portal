@@ -27,6 +27,7 @@ const PUBLIC: Group = {
     "Appointment pages: /a/… (sent in the Job Scheduled and Job Reminder texts; customers confirm here)",
     "Employee invite links: /invite/… (new employees create their password here)",
     "Password reset links: /reset/…",
+    "Calendar feed links: /api/calendar/… (each person's private Google Calendar subscription)",
   ],
 };
 
@@ -49,7 +50,7 @@ const ADMIN: Group = {
     { href: "/admin/search", title: "Search" },
     { href: "/admin/preferences", title: "Preferences" },
     ...PREF_SECTIONS.map((s) => ({ href: `/admin/preferences/${s.key}`, title: `Preferences: ${s.title}` })),
-    { href: "/admin/integrations", title: "Integrations", note: "Square connection" },
+    { href: "/admin/integrations", title: "Integrations", note: "Square, Google Calendar link, push alerts, texts, email" },
     { href: "/admin/backups", title: "Backups & Imports", note: "Download everything, daily backups" },
     { href: "/admin/import", title: "Import from Urable", note: "Inside Backups & Imports" },
   ],
@@ -60,7 +61,7 @@ const CREW: Group = {
   title: "Crew",
   desc: "Crew members and the owner.",
   pages: [
-    { href: "/worker", title: "Crew home", note: "Today's jobs for the signed-in crew member" },
+    { href: "/worker", title: "Crew home", note: "Today's jobs for the signed-in crew member, plus their Google Calendar link" },
     { href: "/worker/earnings", title: "My earnings", note: "What the signed-in crew member has earned and is owed" },
   ],
   examples: ["A crew job: /worker/jobs/…", "A crew job's inspection: /worker/jobs/…/inspections/…"],

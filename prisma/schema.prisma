@@ -53,6 +53,9 @@ model User {
   pushCrew     Boolean  @default(true) // crew on the way / started / finished
   pushTexts    Boolean  @default(true) // customer replied to a text
   pushConfirms Boolean  @default(true) // customer confirmed their appointment
+  // Secret part of this person's calendar feed link (/api/calendar/<token>) that Google Calendar subscribes to.
+  // Owner: every job. Crew: only jobs they're on. Making a new link cancels the old one.
+  calendarToken String? @unique
 }
 
 /// One-time link to set a password: an invite for a new employee, or a "forgot password" reset.
