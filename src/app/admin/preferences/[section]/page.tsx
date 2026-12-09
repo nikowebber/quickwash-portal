@@ -2,8 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
-import { money } from "@/lib/format";
-import { PLACEHOLDERS, templates } from "@/lib/messages";
+import { fromLocal, localDay, money } from "@/lib/format";
+import { fill, PLACEHOLDERS, templates } from "@/lib/messages";
+import { REMINDERS } from "@/lib/reminders";
+import { ReminderRow } from "@/components/ReminderRow";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { DetailHeader } from "@/components/DetailHeader";
 import { EditCard, Field, FlagRow, InfoRow, Toggle } from "@/components/EditCard";
@@ -161,10 +163,10 @@ function Calendar({ s }: { s: S }) {
   );
 }
 
-function Template({ name, label, value, on, onName }: { name: string; label: string; value: string; on?: boolean; onName?: string }) {
+function Template({ name, label, value }: { name: string; label: string; value: string }) {
   return (
     <div className="space-y-2 border-b border-slate-100 pb-4 last:border-0">
-      {onName ? <Toggle name={onName} label={label} hint={smsConfig().configured ? "Sent automatically" : "Shows a one-tap Send on the job"} defaultChecked={on} /> : <div className="text-[15px] font-medium">{label}</div>}
+      <div className="text-[15px] font-medium">{label}</div>
       <Field label="Message"><textarea name={name} rows={3} defaultValue={value} /></Field>
     </div>
   );
@@ -190,18 +192,18 @@ async function Job({ s, t }: { s: S; t: T }) {
         title="Reminders"
         hint={`Placeholders: ${PLACEHOLDERS}`}
         action={savePrefs}
-        view={<>
-          <Msg label="Job Scheduled" body={t.msgScheduled} on={s.msgScheduledOn} />
-          <Msg label="Job Reminder" body={t.reminder} on={s.reminderOn} />
-          <Msg label="Job Completed" body={t.msgCompleted} on={s.msgCompletedOn} />
-          <Msg label="Rate/Review" body={t.msgReview} on={s.msgReviewOn} />
-        </>}
+        bodyClass="pb-1"
+        view={<div className="[&>div:first-child]:border-t-0">
+          {REMINDERS.map((r) => (
+            <ReminderRow key={r.key} rkey={r.key} label={r.label} info={r.info} on={s[r.setting]} body={fill(t[r.key], sample(s))} />
+          ))}
+          <p className="border-t border-slate-100 px-4 py-2.5 text-xs text-muted">
+            Automatic Deployment is the default for every job. You can turn a reminder on or off for one job from that job&apos;s Messages card.
+            {!s.autoTexts && <> Automatic sending is paused right now under <Link href="/admin/preferences/notifications" className="underline">Customer texts</Link>.</>}
+          </p>
+        </div>}
         form={<>
-          <Bools names={["msgScheduledOn", "reminderOn", "msgCompletedOn", "msgReviewOn"]} />
-          <Template name="msgScheduled" onName="msgScheduledOn" label="Job Scheduled" value={t.msgScheduled} on={s.msgScheduledOn} />
-          <Template name="reminder" onName="reminderOn" label="Job Reminder" value={t.reminder} on={s.reminderOn} />
-          <Template name="msgCompleted" onName="msgCompletedOn" label="Job Completed" value={t.msgCompleted} on={s.msgCompletedOn} />
-          <Template name="msgReview" onName="msgReviewOn" label="Rate/Review" value={t.msgReview} on={s.msgReviewOn} />
+          {REMINDERS.map((r) => <Template key={r.key} name={r.key} label={r.label} value={t[r.key]} />)}
         </>}
       />
       <EditCard
@@ -570,4 +572,10 @@ async function Notifications({ s }: { s: S }) {
       />
     </>
   );
+}
+
+/** Made-up customer and time for the message previews in Preferences. */
+function sample(s: S) {
+  const at = fromLocal(localDay(new Date(Date.now() + 24 * 3600 * 1000)), 10 * 60);
+  return { businessName: s.businessName, customerName: "Alex Smith", scheduledAt: at, total: "$185.00", link: "https://quickwash.example/i/…", review: s.reviewUrl };
 }

@@ -27,6 +27,8 @@ import { TextAction } from "@/components/TextAction";
 import { textsLive } from "@/lib/sms";
 import { appointmentPath, appointmentToken } from "@/lib/appointment";
 import type { TemplateKey } from "@/lib/messages";
+import { autoOn, REMINDERS } from "@/lib/reminders";
+import { ReminderRow } from "@/components/ReminderRow";
 import {
   addAdjustment, addLineItem, deleteJob, removeAdjustment, saveLineItems, setJobStatus,
   saveJobChecklist, setJobTags, updateJobNotes, updateJobSchedule,
@@ -91,13 +93,8 @@ export default async function JobPage({ params, searchParams }: { params: Promis
     { key: "notes", label: "Notes", href: `${base}?tab=notes`, count: job.notes.length + (job.customerNotes || job.internalNotes ? 1 : 0) },
   ];
   const groups = [...new Map(job.lineItems.map((l) => [l.vehicleId ?? "none", l.vehicle])).entries()];
-  const texts = [
-    settings.msgScheduledOn && job.scheduledAt && { label: "Appointment scheduled", key: "msgScheduled", kind: "scheduled", body: tpl.msgScheduled },
-    settings.reminderOn && job.scheduledAt && { label: "Appointment reminder", key: "reminder", kind: "reminder", body: tpl.reminder },
-    settings.msgCompletedOn && job.status === "COMPLETED" && { label: "Job completed", key: "msgCompleted", kind: "completed", body: tpl.msgCompleted },
-    settings.msgReviewOn && job.status === "COMPLETED" && c.reviewsOn && { label: "Rate/review request", key: "msgReview", kind: "review", body: tpl.msgReview },
-    job.status === "CANCELED" && { label: "Canceled", key: "msgCanceled", kind: "canceled", body: tpl.msgCanceled },
-  ].filter(Boolean) as { label: string; key: TemplateKey; kind: string; body: string }[];
+  // Urable's job Reminders: each one's Automatic Deployment follows Preferences unless switched for this job.
+  const canSend = (key: TemplateKey) => key === "msgScheduled" || key === "reminder" ? Boolean(job.scheduledAt) : job.status === "COMPLETED";
 
   const menu = (
     <details className="relative">
@@ -365,24 +362,40 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                 }
               />
 
-              {/* Texts to send */}
-              {c.phone && texts.length > 0 && (
-                <section className="card">
-                  <h2 className="h-card px-4 pb-2 pt-4">Messages</h2>
-                  {texts.map((m) => {
-                    const sent = lastSent(m.kind);
-                    return (
-                      <TextAction key={m.label} live={live} href={smsHref(c.phone, fill(m.body, ctx))} jobId={job.id} tkey={m.key} body={fill(m.body, ctx)} to={c.name} className="flex w-full items-center gap-3 border-t border-slate-100 px-4 py-3 text-[15px] hover:bg-slate-50">
-                        <Icon name="chat" className="h-5 w-5 text-slate-500" />
-                        <span className="flex-1">{m.label}{sent && <span className="block text-xs text-muted">Sent {fmtDate(sent.createdAt, "M/d")} {fmtTime(sent.createdAt)}</span>}</span>
-                        <span className="btn-text">{sent ? "Resend" : "Send"}</span>
-                      </TextAction>
-                    );
-                  })}
-                  {!c.remindersOn && <p className="border-t border-slate-100 px-4 py-2 text-xs text-muted">This customer opted out of automated reminders.</p>}
-                  {textsLive() && !c.smsConsent && <p className="border-t border-slate-100 px-4 py-2 text-xs text-muted">Texts are off for this customer (they replied STOP or were turned off), so these open your phone&apos;s Messages app.</p>}
-                </section>
-              )}
+              {/* Messages: Urable's job Reminders, with a per-job Automatic Deployment switch, preview and Send */}
+              <section className="card">
+                <h2 className="h-card px-4 pb-2 pt-4">Messages</h2>
+                {REMINDERS.map((r) => {
+                  const sent = lastSent(r.kind);
+                  const body = fill(tpl[r.key], ctx);
+                  const off = !c.remindersOn ? "Not sent automatically: this customer has reminders off." : r.key === "msgReview" && !c.reviewsOn ? "Not sent automatically: this customer has review requests off." : null;
+                  return (
+                    <ReminderRow
+                      key={r.key} rkey={r.key} label={r.label} info={r.info} body={body} jobId={job.id}
+                      on={autoOn(r, settings, job)} defaultOn={settings[r.setting]} overridden={job[r.jobField] !== null}
+                      note={<>
+                        {sent && <p className="mt-1 text-xs text-muted">Sent {fmtDate(sent.createdAt, "M/d")} {fmtTime(sent.createdAt)}</p>}
+                        {off && <p className="mt-1 text-xs text-muted">{off}</p>}
+                      </>}
+                      send={c.phone && canSend(r.key) ? (
+                        <TextAction live={live} href={smsHref(c.phone, body)} jobId={job.id} tkey={r.key} body={body} to={c.name} className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm font-medium hover:bg-slate-100">
+                          {sent ? "Resend" : "Send"}
+                        </TextAction>
+                      ) : undefined}
+                    />
+                  );
+                })}
+                {c.phone && job.status === "CANCELED" && (
+                  <TextAction live={live} href={smsHref(c.phone, fill(tpl.msgCanceled, ctx))} jobId={job.id} tkey="msgCanceled" body={fill(tpl.msgCanceled, ctx)} to={c.name} className="flex w-full items-center gap-3 border-t border-slate-100 px-4 py-3 text-[15px] hover:bg-slate-50">
+                    <Icon name="chat" className="h-5 w-5 text-slate-500" />
+                    <span className="flex-1">Canceled{lastSent("canceled") && <span className="block text-xs text-muted">Sent {fmtDate(lastSent("canceled")!.createdAt, "M/d")} {fmtTime(lastSent("canceled")!.createdAt)}</span>}</span>
+                    <span className="btn-text">{lastSent("canceled") ? "Resend" : "Send"}</span>
+                  </TextAction>
+                )}
+                {!c.phone && <p className="border-t border-slate-100 px-4 py-2 text-xs text-muted">No phone number on file, so nothing can be texted.</p>}
+                {!settings.autoTexts && <p className="border-t border-slate-100 px-4 py-2 text-xs text-muted">Automatic sending is paused for every job in <Link href="/admin/preferences/notifications" className="underline">Preferences › Notifications</Link>.</p>}
+                {textsLive() && c.phone && !c.smsConsent && <p className="border-t border-slate-100 px-4 py-2 text-xs text-muted">Texts are off for this customer (they replied STOP or were turned off), so Send opens your phone&apos;s Messages app.</p>}
+              </section>
 
               {/* Notes */}
               <EditCard
