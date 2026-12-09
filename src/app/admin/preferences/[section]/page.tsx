@@ -269,14 +269,16 @@ async function Appointment({ s, t }: { s: S; t: T }) {
   // Preview with the next upcoming appointment, so the owner sees exactly what customers see.
   const next = await db.job.findFirst({ where: { status: "SCHEDULED", scheduledAt: { gte: new Date() } }, orderBy: { scheduledAt: "asc" }, select: { id: true, confirmToken: true } });
   const preview = next ? appointmentPath(await appointmentToken(next)) : null;
-  const linked = t.msgScheduled.includes("{confirm}");
+  const inScheduled = t.msgScheduled.includes("{confirm}");
+  const inReminder = t.reminder.includes("{confirm}");
+  const linked = inScheduled || inReminder;
   return (
     <>
       <section className="card px-4 py-4">
         <h2 className="h-card">How it works</h2>
         <p className="mt-1 text-[15px] text-[#3f3f46]">Every scheduled job gets its own private link. Put <code className="rounded bg-slate-100 px-1 font-mono text-[13px]">{"{confirm}"}</code> in a text and it becomes that link. Customers see their appointment and tap Confirm, no login needed. The job then shows <b>Customer confirmed</b>, and you get an alert. Moving the appointment to a new time asks them to confirm again.</p>
         <p className={`mt-2 text-sm ${linked ? "text-muted" : "font-medium text-amber-700"}`}>
-          {linked ? "Your Job Scheduled text includes the link." : "Your Job Scheduled text doesn't include {confirm} yet, so customers won't get the link."}{" "}
+          {inScheduled && inReminder ? "Your Job Scheduled and Job Reminder texts both include the link." : linked ? `Only your ${inScheduled ? "Job Scheduled" : "Job Reminder"} text includes the link.` : "Your Job Scheduled and Job Reminder texts don't include {confirm} yet, so customers won't get the link."}{" "}
           <Link href="/admin/preferences/job" className="text-brand underline">Edit texts</Link>
         </p>
         {preview && <Link href={preview} target="_blank" className="btn btn-ghost mt-3"><Icon name="link" className="h-4 w-4" /> Preview with your next appointment</Link>}

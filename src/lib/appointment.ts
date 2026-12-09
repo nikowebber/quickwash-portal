@@ -5,7 +5,7 @@ import { fmtDate, fmtTime } from "./format";
 import { firstName } from "./links";
 
 /**
- * The customer's appointment page (/a/<token>), sent as {confirm} in the "Appointment scheduled" text.
+ * The customer's appointment page (/a/<token>), sent as {confirm} in the Job Scheduled and Job Reminder texts.
  * The token is 128 random bits, so the link can't be guessed; anyone with it can see the outline and confirm.
  */
 export const newAppointmentToken = () => randomBytes(16).toString("base64url");
