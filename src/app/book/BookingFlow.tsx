@@ -19,6 +19,7 @@ export function BookingFlow({ services, today, daysOut, openDays, phone, busines
   const [minutes, setMinutes] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [done, setDone] = useState<number | null>(null);
+  const [appointment, setAppointment] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const ids = useMemo(() => (pkg ? [pkg, ...extras] : []), [pkg, extras]);
   const price = (s: Svc) => (size === "LARGE" && s.priceLarge != null ? s.priceLarge : s.priceStandard);
@@ -44,6 +45,7 @@ export function BookingFlow({ services, today, daysOut, openDays, phone, busines
         <p className="mt-2 text-slate-600">
           {format(new Date(date + "T12:00:00"), "EEEE, MMMM d")} at {minsLabel(minutes!)}. We&apos;ll text you to confirm the location before we arrive.
         </p>
+        {appointment && <a href={appointment} className="btn-primary mt-5">View your appointment</a>}
         <p className="mt-1 text-sm text-slate-400">Booking #{done} · Questions? Text {phone}</p>
       </div>
     );
@@ -58,7 +60,7 @@ export function BookingFlow({ services, today, daysOut, openDays, phone, busines
         model: String(fd.get("model") ?? ""), color: String(fd.get("color") ?? ""), notes: String(fd.get("notes") ?? ""),
         website: String(fd.get("website") ?? ""),
       });
-      if (r.ok) setDone(r.number);
+      if (r.ok) { setDone(r.number); setAppointment(r.appointment); }
       else setError(r.error);
     });
   }

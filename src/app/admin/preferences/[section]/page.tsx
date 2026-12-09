@@ -19,6 +19,7 @@ import { smsConfig } from "@/lib/sms";
 import { PushCard } from "@/components/PushSetup";
 import { ChecklistEditor } from "@/components/ChecklistEditor";
 import { parseChecklist } from "@/lib/checklist";
+import { PAGE_DEFAULTS, PAGE_PLACEHOLDERS, appointmentPath, appointmentToken } from "@/lib/appointment";
 
 export const dynamic = "force-dynamic";
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -42,6 +43,7 @@ export default async function PrefSection({ params }: { params: Promise<{ sectio
         {section === "branding" && <Branding s={s} />}
         {section === "calendar" && <Calendar s={s} />}
         {section === "job" && <Job s={s} t={t} />}
+        {section === "appointment" && <Appointment s={s} t={t} />}
         {section === "notifications" && <Notifications s={s} />}
         {section === "proposal" && <Proposal s={s} t={t} />}
         {section === "payment" && <Payment s={s} />}
@@ -260,6 +262,63 @@ async function Job({ s, t }: { s: S; t: T }) {
   );
 }
 
+async function Appointment({ s, t }: { s: S; t: T }) {
+  // Preview with the next upcoming appointment, so the owner sees exactly what customers see.
+  const next = await db.job.findFirst({ where: { status: "SCHEDULED", scheduledAt: { gte: new Date() } }, orderBy: { scheduledAt: "asc" }, select: { id: true, confirmToken: true } });
+  const preview = next ? appointmentPath(await appointmentToken(next)) : null;
+  const linked = t.msgScheduled.includes("{confirm}");
+  return (
+    <>
+      <section className="card px-4 py-4">
+        <h2 className="h-card">How it works</h2>
+        <p className="mt-1 text-[15px] text-[#3f3f46]">Every scheduled job gets its own private link. Put <code className="rounded bg-slate-100 px-1 font-mono text-[13px]">{"{confirm}"}</code> in a text and it becomes that link. Customers see their appointment and tap Confirm, no login needed. The job then shows <b>Customer confirmed</b>, and you get an alert. Moving the appointment to a new time asks them to confirm again.</p>
+        <p className={`mt-2 text-sm ${linked ? "text-muted" : "font-medium text-amber-700"}`}>
+          {linked ? "Your Job Scheduled text includes the link." : "Your Job Scheduled text doesn't include {confirm} yet, so customers won't get the link."}{" "}
+          <Link href="/admin/preferences/job" className="text-brand underline">Edit texts</Link>
+        </p>
+        {preview && <Link href={preview} target="_blank" className="btn btn-ghost mt-3"><Icon name="link" className="h-4 w-4" /> Preview with your next appointment</Link>}
+      </section>
+      <EditCard
+        title="Page wording"
+        hint={`Placeholders: ${PAGE_PLACEHOLDERS}`}
+        action={savePrefs}
+        view={<>
+          <InfoRow label="Title">{s.confirmTitle || PAGE_DEFAULTS.confirmTitle}</InfoRow>
+          <InfoRow label="Message at the top">{s.confirmIntro}</InfoRow>
+          <InfoRow label="Button">{s.confirmButton || PAGE_DEFAULTS.confirmButton}</InfoRow>
+          <InfoRow label="After they confirm">{s.confirmThanks || PAGE_DEFAULTS.confirmThanks}</InfoRow>
+          <InfoRow label="Contact note at the bottom">{s.confirmFooter}</InfoRow>
+        </>}
+        form={<>
+          <Field label="Title"><input name="confirmTitle" defaultValue={s.confirmTitle} placeholder={PAGE_DEFAULTS.confirmTitle} /></Field>
+          <Field label="Message at the top"><textarea name="confirmIntro" rows={3} defaultValue={s.confirmIntro} /></Field>
+          <Field label="Button"><input name="confirmButton" defaultValue={s.confirmButton} placeholder={PAGE_DEFAULTS.confirmButton} /></Field>
+          <Field label="After they confirm"><textarea name="confirmThanks" rows={2} defaultValue={s.confirmThanks} placeholder={PAGE_DEFAULTS.confirmThanks} /></Field>
+          <Field label="Contact note at the bottom (leave blank to hide)"><textarea name="confirmFooter" rows={2} defaultValue={s.confirmFooter} /></Field>
+        </>}
+      />
+      <EditCard
+        title="What the page shows"
+        action={savePrefs}
+        view={<>
+          <FlagRow label="Ask the customer to confirm" on={s.confirmOn} />
+          <FlagRow label="Prices and estimated total" on={s.confirmShowPrices} />
+          <FlagRow label="Crew first names" on={s.confirmShowCrew} />
+          <FlagRow label="The customer's own notes" on={s.confirmShowNotes} />
+          <p className="pt-2 text-sm text-muted">Date and time, address, vehicles, services and your contact info always show.</p>
+        </>}
+        form={<>
+          <Bools names={["confirmOn", "confirmShowPrices", "confirmShowCrew", "confirmShowNotes"]} />
+          <Toggle name="confirmOn" label="Ask the customer to confirm" hint="Off: the page only shows the details, with no Confirm button." defaultChecked={s.confirmOn} />
+          <Toggle name="confirmShowPrices" label="Prices and estimated total" defaultChecked={s.confirmShowPrices} />
+          <Toggle name="confirmShowCrew" label="Crew first names" hint="Who's coming, e.g. “Your detailer: Mike”" defaultChecked={s.confirmShowCrew} />
+          <Toggle name="confirmShowNotes" label="The customer's own notes" hint="Notes they left when booking. Internal notes never show." defaultChecked={s.confirmShowNotes} />
+        </>}
+      />
+    </>
+  );
+}
+
 function FeeForm({ p }: { p?: { id: string; name: string; kind: string; mode: string; value: number } }) {
   return (
     <form action={saveFeeDiscount} className="grid grid-cols-2 gap-3">
@@ -467,6 +526,7 @@ const PUSH_PREFS = [
   { key: "pushCrew", label: "Crew is on the way, started or finished" },
   { key: "pushPayments", label: "Payments received" },
   { key: "pushTexts", label: "Customer texted back" },
+  { key: "pushConfirms", label: "Customer confirmed their appointment" },
 ] as const;
 
 async function Notifications({ s }: { s: S }) {

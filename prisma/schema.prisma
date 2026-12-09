@@ -52,6 +52,7 @@ model User {
   pushPayments Boolean  @default(true) // payments received
   pushCrew     Boolean  @default(true) // crew on the way / started / finished
   pushTexts    Boolean  @default(true) // customer replied to a text
+  pushConfirms Boolean  @default(true) // customer confirmed their appointment
 }
 
 /// One-time link to set a password: an invite for a new employee, or a "forgot password" reset.
@@ -198,6 +199,11 @@ model Job {
   customerNotes String?
   internalNotes String?
   source      String          @default("admin") // admin | online | urable
+  // Public appointment page (/a/<token>): a hard-to-guess link sent in the "Appointment scheduled" text.
+  // Made the first time the link is needed. confirmedAt is cleared when the appointment time changes.
+  confirmToken    String?     @unique
+  confirmViewedAt DateTime?
+  confirmedAt     DateTime?
   importRef   String?         @unique // e.g. "urable:<id>" for jobs brought over from Urable
   allDay      Boolean         @default(false)
   // Quickwash's own cut of the job total, in percent. The rest is split by each assignee's rate.
@@ -352,7 +358,7 @@ model Settings {
   calDefaultView String @default("week") // week | day | agenda
   weekStartsOn  Int    @default(1) // 0 = Sunday, 1 = Monday
   hideRevenue   Boolean @default(false)
-  msgScheduled  String @default("Hi {first}, {business} has scheduled your appointment for {date} at {time}.")
+  msgScheduled  String @default("Hi {first}, {business} has scheduled your appointment for {date} at {time}. Please confirm here: {confirm}")
   msgScheduledOn Boolean @default(true)
   reminderOn    Boolean @default(true)
   msgCompleted  String @default("Hi {first}, your vehicle is all done! Thanks for choosing {business}.")
@@ -389,6 +395,16 @@ model Settings {
   // Equipment checklist copied onto every new job. One item per line; a line starting with "-" is a sub-item.
   defaultChecklist String @default("Extension cords\n- 50’ orange striped\n- 10’ yellow (for vacuum)\n- 15’ yellow w/ 3 outlet split\nAir Hose\nWater Hose (2)\nTool Box\n- Fresh rags (5 kirkland)\n- Drill & charged battery w/ brushes\n- Tornador\n- Air gun\n- Paint brushes\n- Scrub pads (1-2)\n- Picks\n- Biz Cards & Loyalty Cards\nAdvanced Auto Parts bucket\n- Gritgard\n- White hand mit\n- Green extended mit w/ pole\nAir Tools Air Compressor\nPressure washer w/ nozzle tip (attached to pressure washer)\nChemical Caddy\n- Xpress interior\n- Bug & tar remover\n- Wheel & Tire cleaner (Adam’s or Dark Fury)\n- Iron Remover\n- All purpose cleaner (APC)\n- GUF (floor mat dressing)\n- P&S Carpet Bomber & P&S Terminator\n- Tire shine (paint sprayer)\n- PH neutral contact wash w/ foam cannon (Adam’s Mega Foam)\n- Sprayway Glass Cleaner\n- Pre-wash (APC) foam cannon\n- Sealant foam cannon (Koch Chemie SO03)\nDrying towels (2-3)\nLeaf blower & charged battery\nLadder\nQuickwash Sign")
   checklistRequired Boolean @default(false) // new jobs start with the checklist marked Required
+  // Appointment page (Preferences > Appointment Page)
+  confirmOn         Boolean @default(true) // show the Confirm button (off = details only)
+  confirmTitle      String  @default("Confirm your appointment")
+  confirmIntro      String  @default("Hi {first}! Please look over your appointment below and tap Confirm so we know you're all set.")
+  confirmButton     String  @default("Confirm appointment")
+  confirmThanks     String  @default("You're confirmed! We'll see you {date} at {time}.")
+  confirmFooter     String  @default("Need to change something? Call or text us at {phone}.")
+  confirmShowPrices Boolean @default(true)
+  confirmShowCrew   Boolean @default(false)
+  confirmShowNotes  Boolean @default(true)
 }
 
 model JobPhoto {

@@ -208,6 +208,8 @@ export async function updateJobSchedule(fd: FormData) {
       durationMins: Number(fd.get("durationMins")) || job.durationMins,
       address: str(fd, "address"),
       status: job.status === "QUOTE" && scheduledAt ? "SCHEDULED" : job.status,
+      // A new time needs a new confirmation from the customer.
+      ...((job.scheduledAt?.getTime() ?? null) !== (scheduledAt?.getTime() ?? null) ? { confirmedAt: null } : {}),
       ...(completed ? { completedAt: fromLocal(completed.slice(0, 10), Number(completed.slice(11, 13)) * 60 + Number(completed.slice(14, 16))) } : {}),
     },
   });
@@ -672,9 +674,11 @@ const PREF_STRINGS = [
   "quoteComment", "paymentComment", "tipPercents", "customMethods", "pdfMemo", "invoiceTerms",
   "termsUrl", "privacyUrl", "reviewUrl", "facebookUrl", "instagramUrl", "youtubeUrl", "tiktokUrl", "yelpUrl", "googleUrl",
   "defaultChecklist",
+  "confirmTitle", "confirmIntro", "confirmButton", "confirmThanks", "confirmFooter",
 ] as const;
 const PREF_INTS = ["openHour", "closeHour", "slotMins", "bufferMins", "bookingDaysOut", "weekStartsOn"] as const;
 const PREF_BOOLS = ["autoTexts", "checklistRequired",
+  "confirmOn", "confirmShowPrices", "confirmShowCrew", "confirmShowNotes",
   "hideRevenue", "msgScheduledOn", "reminderOn", "msgCompletedOn", "msgReviewOn", "autoReceipt", "tipsOn",
   "pdfHideAddress", "pdfHideCustomer", "pdfHidePricing", "pdfHideQty", "pdfHideDescription",
 ] as const;

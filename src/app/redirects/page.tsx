@@ -24,6 +24,7 @@ const PUBLIC: Group = {
   ],
   examples: [
     "Invoice links: /i/… (each customer gets their own link)",
+    "Appointment pages: /a/… (sent in the Job Scheduled text; customers confirm here)",
     "Employee invite links: /invite/… (new employees create their password here)",
     "Password reset links: /reset/…",
   ],
