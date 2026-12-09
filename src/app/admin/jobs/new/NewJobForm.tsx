@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import type { Customer, Service, ServiceCategory, Vehicle } from "@prisma/client";
 import { createJob } from "../../actions";
 import { money } from "@/lib/format";
+import { AddressInput } from "@/components/AddressInput";
 import { ChecklistEditor } from "@/components/ChecklistEditor";
 import type { ChecklistLine } from "@/lib/checklist";
 
@@ -82,7 +83,7 @@ export function NewJobForm({ customers, services, workers, initialCustomer, meId
               <input name="newName" className="input" placeholder="Full name" required={!customerId} />
               <input name="newPhone" className="input" placeholder="Phone" />
               <input name="newEmail" type="email" className="input" placeholder="Email" />
-              <input name="newAddress" className="input" placeholder="Address" />
+              <AddressInput name="newAddress" placeholder="Address" />
             </div>
           </>
         )}
@@ -204,11 +205,11 @@ export function NewJobForm({ customers, services, workers, initialCustomer, meId
       <fieldset className="card space-y-3 p-5">
         <h2 className="font-bold text-ink">Schedule</h2>
         <p className="text-sm text-slate-500">Leave the date empty to save it as a quote.</p>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <input type="date" name="date" className="input" />
           <input type="time" name="time" className="input" step={900} />
-          <input name="address" className="input" placeholder="Service address (defaults to customer's)" />
         </div>
+        <AddressInput name="address" placeholder="Service address (defaults to customer's)" />
         <div>
           <div className="label">Assign to</div>
           <div className="flex flex-wrap gap-3">

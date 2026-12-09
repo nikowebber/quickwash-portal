@@ -1,3 +1,4 @@
+import { AddressInput } from "@/components/AddressInput";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
@@ -95,7 +96,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
                   <Field label="Type"><select name="kind" defaultValue={c.kind}><option value="person">Person</option><option value="business">Business</option></select></Field>
                   <Field label="Name"><input name="name" defaultValue={c.name} required /></Field>
                   <Field label="Company (for businesses)"><input name="company" defaultValue={c.company ?? ""} /></Field>
-                  <Field label="Address"><input name="address" defaultValue={c.address ?? ""} /></Field>
+                  <AddressInput label="Address" name="address" defaultValue={c.address ?? ""} />
                   <Field label="Phone"><input name="phone" type="tel" defaultValue={c.phone ?? ""} /></Field>
                   <Field label="Email"><input name="email" type="email" defaultValue={c.email ?? ""} /></Field>
                   <Field label="How they found us"><input name="source" defaultValue={c.source ?? ""} placeholder="Instagram, referral, Google…" /></Field>

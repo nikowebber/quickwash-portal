@@ -7,6 +7,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { fromLocal } from "@/lib/format";
 import { openSlots } from "@/lib/availability";
+import { checkAddress } from "@/lib/address";
 import { appointmentPath, newAppointmentToken } from "@/lib/appointment";
 
 async function durationFor(serviceIds: string[]) {
@@ -29,6 +30,7 @@ const Booking = z.object({
   phone: z.string().trim().min(7).max(30),
   email: z.string().trim().email().max(200).optional().or(z.literal("")),
   address: z.string().trim().min(5).max(300),
+  addressConfirmed: z.boolean().optional(), // ticked "This address is correct" after the map couldn't find it
   year: z.string().trim().max(4).optional(),
   make: z.string().trim().min(1).max(50),
   model: z.string().trim().max(50).optional(),
@@ -43,6 +45,8 @@ export async function submitBooking(input: BookingInput): Promise<{ ok: true; nu
   const parsed = Booking.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Please fill in all required fields." };
   const b = parsed.data;
+  if (!b.addressConfirmed && (await checkAddress(b.address)).status === "notfound")
+    return { ok: false, error: "We couldn't find that address on the map. Check the house number, street and town, or tick \"This address is correct\"." };
   const { services, duration } = await durationFor(b.serviceIds);
   if (!services.some((s) => s.isPackage)) return { ok: false, error: "Please choose a package." };
   const slots = await openSlots(b.date, duration);
