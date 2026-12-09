@@ -131,7 +131,6 @@ model Customer {
   smsConsentAt     DateTime?
   smsConsentSource String? // online booking | staff | texted START
   texts     TextMessage[]
-  tags      Tag[]
   createdAt DateTime  @default(now())
   vehicles  Vehicle[]
   jobs      Job[]
@@ -176,7 +175,6 @@ model Service {
   showPhoto     Boolean         @default(false)
   photo         Bytes?
   photoMime     String?
-  tags          Tag[]
   sort          Int             @default(0)
   lineItems     LineItem[]
 }
@@ -213,7 +211,6 @@ model Job {
   allDay      Boolean         @default(false)
   // Quickwash's own cut of the job total, in percent. The rest is split by each assignee's rate.
   businessRate Int            @default(10)
-  tags        Tag[]
   adjustments JobAdjustment[]
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
@@ -471,16 +468,6 @@ model InspectionMark {
   createdBy    String?
   createdAt    DateTime   @default(now())
   photos       JobPhoto[]
-}
-
-model Tag {
-  id        String     @id @default(cuid())
-  name      String     @unique
-  color     String     @default("#3a87de")
-  sort      Int        @default(0)
-  customers Customer[]
-  jobs      Job[]
-  services  Service[]
 }
 
 model TaxRate {

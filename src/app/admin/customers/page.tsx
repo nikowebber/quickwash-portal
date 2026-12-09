@@ -7,7 +7,6 @@ import { ListPanel } from "@/components/DetailHeader";
 import { Icon } from "@/components/Icon";
 import { SearchBox } from "@/components/SearchBox";
 import { StatusFilter } from "@/components/StatusFilter";
-import { TagBadges } from "@/components/Tags";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +21,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
           { vehicles: { some: { OR: [{ make: { contains: q, mode: "insensitive" as const } }, { model: { contains: q, mode: "insensitive" as const } }] } } },
         ] } : {}),
       },
-      include: { tags: true, jobs: { select: { payments: { select: { amount: true, refunded: true, status: true, paidAt: true } } } } },
+      include: { jobs: { select: { payments: { select: { amount: true, refunded: true, status: true, paidAt: true } } } } },
       orderBy: { name: "asc" },
     }),
     db.customer.groupBy({ by: ["stage"], _count: true }),
@@ -47,10 +46,9 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
             <div className="min-w-0 flex-1">
               <div className="truncate text-[15px] font-semibold text-ink">{c.name}{c.company ? <span className="font-normal text-muted"> · {c.company}</span> : null}</div>
               <div className="truncate text-[13px] text-muted">{[c.phone, c.email].filter(Boolean).join(" · ") || "No contact info"}</div>
-              {(spent > 0 || c.tags.length > 0) && (
+              {spent > 0 && (
                 <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
                   {spent > 0 && <span><b className="font-semibold text-ink">{money(spent)}</b> spent{first ? ` since ${fmtDate(first, "MMM yyyy")}` : ""}</span>}
-                  {c.tags.length > 0 && <TagBadges tags={c.tags} small />}
                 </div>
               )}
             </div>

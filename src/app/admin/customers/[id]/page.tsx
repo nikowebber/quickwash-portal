@@ -12,7 +12,6 @@ import { EditCard, Field, FlagRow, InfoRow, Toggle } from "@/components/EditCard
 import { Icon } from "@/components/Icon";
 import { Pipeline } from "@/components/Pipeline";
 import { JobRow } from "@/components/JobCard";
-import { TagBadges } from "@/components/Tags";
 import { CustomerTextBox } from "@/components/CustomerTextBox";
 import { textsLive } from "@/lib/sms";
 import { METHOD } from "../../jobs/[id]/PaymentsTab";
@@ -23,12 +22,11 @@ export const dynamic = "force-dynamic";
 export default async function CustomerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
   const { id } = await params;
   const { tab = "overview" } = await searchParams;
-  const [c, allTags, texts] = await Promise.all([
+  const [c, texts] = await Promise.all([
     db.customer.findUnique({
       where: { id },
-      include: { vehicles: true, tags: true, jobs: { include: jobInclude, orderBy: [{ number: "desc" }] } },
+      include: { vehicles: true, jobs: { include: jobInclude, orderBy: [{ number: "desc" }] } },
     }),
-    db.tag.findMany({ orderBy: [{ sort: "asc" }, { name: "asc" }] }),
     db.textMessage.findMany({ where: { customerId: id }, orderBy: { createdAt: "desc" }, take: 50 }),
   ]);
   const live = textsLive() && Boolean(c?.phone) && Boolean(c?.smsConsent);
@@ -81,7 +79,6 @@ export default async function CustomerPage({ params, searchParams }: { params: P
                   <InfoRow label="Phone">{c.phone && <a href={telHref(c.phone)} className="text-brand">{c.phone}</a>}</InfoRow>
                   <InfoRow label="Email">{c.email && <a href={`mailto:${c.email}`} className="text-brand">{c.email}</a>}</InfoRow>
                   <InfoRow label="How they found us">{c.source}</InfoRow>
-                  <div className="border-b border-slate-100 py-2.5"><div className="mb-1 text-[13px] text-muted">Tags</div>{c.tags.length ? <TagBadges tags={c.tags} /> : <span className="text-muted">None</span>}</div>
                   <FlagRow label="Tax exempt" on={c.taxExempt} />
                   <FlagRow label="Receive automated reminders" on={c.remindersOn} />
                   <FlagRow label="Gets texts" on={c.smsConsent} />
@@ -101,17 +98,6 @@ export default async function CustomerPage({ params, searchParams }: { params: P
                   <Field label="Email"><input name="email" type="email" defaultValue={c.email ?? ""} /></Field>
                   <Field label="How they found us"><input name="source" defaultValue={c.source ?? ""} placeholder="Instagram, referral, Google…" /></Field>
                   <Field label="Credit balance ($)"><input name="creditBalance" inputMode="decimal" defaultValue={(c.creditBalance / 100).toFixed(2)} /></Field>
-                  <div>
-                    <div className="label">Tags</div>
-                    <div className="flex flex-wrap gap-2">
-                      {allTags.map((tg) => (
-                        <label key={tg.id} className="flex cursor-pointer items-center gap-2 rounded border border-slate-200 px-3 py-1.5 text-sm has-[:checked]:bg-slate-100 has-[:checked]:font-medium">
-                          <input type="checkbox" name="tag" value={tg.id} defaultChecked={c.tags.some((x) => x.id === tg.id)} className="h-4 w-4 accent-[var(--color-brand)]" />
-                          <span className="h-2.5 w-2.5 rounded-full" style={{ background: tg.color }} /> {tg.name}
-                        </label>
-                      ))}
-                    </div>
-                  </div>
                   <Toggle name="taxExempt" label="Tax exempt" defaultChecked={c.taxExempt} />
                   <Toggle name="remindersOn" label="Receive automated reminders" defaultChecked={c.remindersOn} />
                   <Toggle name="smsConsent" label="Gets texts" hint="Turn off if the customer doesn't want texts. Replying STOP turns this off by itself." defaultChecked={c.smsConsent} />

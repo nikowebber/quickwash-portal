@@ -5,7 +5,6 @@ import { ConfirmButton } from "@/components/ConfirmButton";
 import { DetailHeader } from "@/components/DetailHeader";
 import { EditCard, Field, FlagRow, InfoRow, Toggle } from "@/components/EditCard";
 import { Icon } from "@/components/Icon";
-import { TagBadges } from "@/components/Tags";
 import { deleteService, duplicateService, saveServiceInfo, uploadServicePhoto } from "../../actions";
 
 export const dynamic = "force-dynamic";
@@ -14,10 +13,9 @@ export default async function ServicePage({ params, searchParams }: { params: Pr
   const { id } = await params;
   const { cat } = await searchParams;
   const isNew = id === "new";
-  const [s, cats, allTags] = await Promise.all([
-    isNew ? null : db.service.findUnique({ where: { id }, include: { tags: true, category: true } }),
+  const [s, cats] = await Promise.all([
+    isNew ? null : db.service.findUnique({ where: { id }, include: { category: true } }),
     db.serviceCategory.findMany({ orderBy: [{ sort: "asc" }, { name: "asc" }] }),
-    db.tag.findMany({ orderBy: [{ sort: "asc" }, { name: "asc" }] }),
   ]);
   if (!isNew && !s) notFound();
   const hasPhoto = s ? Boolean(await db.service.count({ where: { id: s.id, photo: { not: null } } })) : false;
@@ -41,17 +39,6 @@ export default async function ServicePage({ params, searchParams }: { params: Pr
       <Toggle name="bookable" label="Online booking" hint="Customers can pick it on your booking page" defaultChecked={s?.bookable ?? true} />
       <Toggle name="showPhoto" label="Display the photo within the line item" defaultChecked={s?.showPhoto} />
       <Toggle name="active" label="Active" hint="Turn off to hide it everywhere" defaultChecked={s?.active ?? true} />
-      <div>
-        <div className="label">Tags</div>
-        <div className="flex flex-wrap gap-2">
-          {allTags.map((tg) => (
-            <label key={tg.id} className="flex cursor-pointer items-center gap-2 rounded border border-slate-200 px-3 py-1.5 text-sm has-[:checked]:bg-slate-100 has-[:checked]:font-medium">
-              <input type="checkbox" name="tag" value={tg.id} defaultChecked={s?.tags.some((x) => x.id === tg.id)} className="h-4 w-4 accent-[var(--color-brand)]" />
-              <span className="h-2.5 w-2.5 rounded-full" style={{ background: tg.color }} /> {tg.name}
-            </label>
-          ))}
-        </div>
-      </div>
     </>
   );
 
@@ -108,7 +95,6 @@ export default async function ServicePage({ params, searchParams }: { params: Pr
               <FlagRow label="Online booking" on={s.bookable} />
               <FlagRow label="Display the photo within the line item" on={s.showPhoto} />
               <FlagRow label="Active" on={s.active} />
-              <div className="py-2.5"><div className="mb-1 text-[13px] text-muted">Tags</div>{s.tags.length ? <TagBadges tags={s.tags} /> : <span className="text-muted">None</span>}</div>
             </>
           )}
           form={form}
