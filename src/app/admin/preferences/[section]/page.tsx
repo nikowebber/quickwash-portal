@@ -497,15 +497,15 @@ async function Notifications({ s }: { s: S }) {
       <EditCard
         title="Customer texts"
         action={savePrefs}
-        hint={sms.configured ? undefined : "Texts open your phone's Messages app until Twilio is set up under Integrations."}
+        hint={sms.configured ? undefined : "Texts open your phone's Messages app until your business number is connected (Quo)."}
         view={<>
-          <InfoRow label="Texting">{sms.configured ? "Twilio connected" : "Not set up yet"}</InfoRow>
+          <InfoRow label="Texting">{sms.configured ? `${sms.provider} connected` : "Not connected yet"}</InfoRow>
           <FlagRow label="Send switched-on messages automatically" on={s.autoTexts} />
           <p className="pt-2 text-sm text-muted">Which messages go out (Job Scheduled, Job Reminder the day before, Job Completed, Rate/Review) is set under <Link href="/admin/preferences/job" className="text-brand underline">Job › Reminders</Link>. Customers with reminders turned off never get automatic texts.</p>
         </>}
         form={<>
           <Bools names={["autoTexts"]} />
-          <Toggle name="autoTexts" label="Send switched-on messages automatically" hint="Only once Twilio is set up. Turn off to send every text by hand." defaultChecked={s.autoTexts} />
+          <Toggle name="autoTexts" label="Send switched-on messages automatically" hint="Only once texting is connected. Turn off to send every text by hand." defaultChecked={s.autoTexts} />
         </>}
       />
     </>

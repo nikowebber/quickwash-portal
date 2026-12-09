@@ -10,7 +10,7 @@ import { appOrigin, sendText, textsLive } from "./sms";
 
 /**
  * Everything that pings someone when something happens in the portal:
- * push alerts to the owner and crew, and (once Twilio is set up) automatic texts to customers.
+ * push alerts to the owner and crew, and (once texting is connected) automatic texts to customers.
  * Call these from `after(() => ...)` so the screen doesn't wait on them. None of them throw.
  */
 
@@ -52,7 +52,7 @@ export async function jobText(job: LoadedJob, key: TemplateKey) {
   });
 }
 
-/** Automatic texts only go out when Twilio is live, the owner left them on, and the customer didn't opt out. */
+/** Automatic texts only go out when texting is connected, the owner left them on, and the customer didn't opt out. */
 async function autoText(job: LoadedJob, key: TemplateKey, kind: string) {
   if (!textsLive() || !job.customer.phone) return;
   const st = await getSettings();
