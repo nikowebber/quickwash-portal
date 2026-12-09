@@ -20,7 +20,6 @@ import { PhotoUploader } from "@/components/PhotoUploader";
 import { InspectionSummary, inspectionSummarySelect } from "@/components/InspectionView";
 import { startInspection } from "@/lib/inspections";
 import { StatusStepper } from "@/components/StatusStepper";
-import { TagBadges } from "@/components/Tags";
 import { jobTitle } from "@/components/JobCard";
 import { PaymentsTab } from "./PaymentsTab";
 import { PayoutsCard } from "./PayoutsCard";
@@ -32,7 +31,7 @@ import { autoOn, REMINDERS } from "@/lib/reminders";
 import { ReminderRow } from "@/components/ReminderRow";
 import {
   addAdjustment, addLineItem, deleteJob, removeAdjustment, saveLineItems, setJobStatus,
-  saveJobChecklist, setJobTags, updateJobNotes, updateJobSchedule,
+  saveJobChecklist, updateJobNotes, updateJobSchedule,
 } from "../../actions";
 import { setChecklistItem } from "@/app/worker/actions";
 import { ChecklistEditor } from "@/components/ChecklistEditor";
@@ -58,16 +57,14 @@ export default async function JobPage({ params, searchParams }: { params: Promis
       notes: { include: { author: true }, orderBy: { createdAt: "desc" } },
       photos: { select: { id: true, kind: true, uploadedBy: true, createdAt: true }, orderBy: { createdAt: "asc" } },
       adjustments: true,
-      tags: true,
       inspections: inspectionSummarySelect,
     },
   });
   if (!job) notFound();
-  const [services, workers, settings, allTags, presets, taxRates, h] = await Promise.all([
+  const [services, workers, settings, presets, taxRates, h] = await Promise.all([
     db.service.findMany({ where: { active: true }, orderBy: [{ category: { sort: "asc" } }, { sort: "asc" }] }),
     db.user.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
     getSettings(),
-    db.tag.findMany({ orderBy: [{ sort: "asc" }, { name: "asc" }] }),
     db.feeDiscount.findMany({ orderBy: [{ sort: "asc" }, { name: "asc" }] }),
     db.taxRate.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
     headers(),
@@ -341,27 +338,6 @@ export default async function JobPage({ params, searchParams }: { params: Promis
               />
 
               <PayoutsCard job={job} />
-
-              {/* Tags */}
-              <EditCard
-                title="Tags"
-                action={setJobTags}
-                view={job.tags.length ? <TagBadges tags={job.tags} /> : <p className="text-[15px] text-muted">None</p>}
-                form={
-                  <>
-                    <input type="hidden" name="id" value={job.id} />
-                    <div className="flex flex-wrap gap-2">
-                      {allTags.map((tg) => (
-                        <label key={tg.id} className="flex cursor-pointer items-center gap-2 rounded border border-slate-200 px-3 py-1.5 text-sm has-[:checked]:border-transparent has-[:checked]:text-white" style={{ ["--c" as string]: tg.color }}>
-                          <input type="checkbox" name="tag" value={tg.id} defaultChecked={job.tags.some((x) => x.id === tg.id)} className="peer sr-only" />
-                          <span className="h-2.5 w-2.5 rounded-full peer-checked:bg-white" style={{ background: tg.color }} /> {tg.name}
-                        </label>
-                      ))}
-                    </div>
-                    <Link href="/admin/preferences/tags" className="btn-text">Manage tags</Link>
-                  </>
-                }
-              />
 
               {/* Messages: Urable's job Reminders, with a per-job Automatic Deployment switch, preview and Send */}
               <section className="card">

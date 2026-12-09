@@ -128,7 +128,6 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
                       const h = j.allDay ? 28 : Math.max(30, (j.durationMins / 60) * PX - 2);
                       return (
                         <Link key={j.id} href={`/admin/jobs/${j.id}`} className={`absolute inset-x-0.5 overflow-hidden rounded border-l-4 px-1.5 py-1 text-[11px] leading-tight shadow-sm hover:z-10 hover:shadow-md ${COLORS[j.status]}`} style={{ top, height: h }}>
-                          {j.tags.length > 0 && <div className="absolute inset-x-0 top-0 flex h-1">{j.tags.map((tg) => <span key={tg.id} className="flex-1" style={{ background: tg.color }} />)}</div>}
                           <div className="font-bold">{j.allDay ? "All day" : format(t, "h:mm")} {jobTitle(j)}</div>
                           <div className="truncate">{j.customer.name}</div>
                           <div className="truncate opacity-70">{j.assignments.map((a) => a.user.name.split(" ")[0]).join(", ")}</div>

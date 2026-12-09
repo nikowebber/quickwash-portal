@@ -17,14 +17,13 @@ const TABS: { key: JobStatus | "ALL"; label: string }[] = [
   { key: "CANCELED", label: "Canceled" },
 ];
 
-export default async function JobsPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; tag?: string }> }) {
-  const { status = "ALL", q = "", tag } = await searchParams;
+export default async function JobsPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
+  const { status = "ALL", q = "" } = await searchParams;
   const counts = await db.job.groupBy({ by: ["status"], _count: true });
   const count = (k: string) => (k === "ALL" ? counts.reduce((s, c) => s + c._count, 0) : counts.find((c) => c.status === k)?._count ?? 0);
   const jobs = await db.job.findMany({
     where: {
       ...(status !== "ALL" ? { status: status as JobStatus } : {}),
-      ...(tag ? { tags: { some: { id: tag } } } : {}),
       ...(q ? { OR: [
         { customer: { name: { contains: q, mode: "insensitive" } } }, { address: { contains: q, mode: "insensitive" } },
         ...(/^\d+$/.test(q) ? [{ number: Number(q) }] : []),

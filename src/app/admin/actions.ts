@@ -69,7 +69,6 @@ export async function saveCustomerInfo(fd: FormData) {
         creditBalance: toCents(fd.get("creditBalance")),
         taxExempt: fd.get("taxExempt") === "on", remindersOn: fd.get("remindersOn") === "on",
         offersOn: fd.get("offersOn") === "on", reviewsOn: fd.get("reviewsOn") === "on",
-        tags: { set: fd.getAll("tag").map((t) => ({ id: String(t) })) },
       },
     });
   }
@@ -293,13 +292,6 @@ export async function removeAdjustment(fd: FormData) {
   const a = await db.jobAdjustment.delete({ where: { id: String(fd.get("id")) } });
   if (a.couponId) await db.coupon.update({ where: { id: a.couponId }, data: { uses: { decrement: 1 } } }).catch(() => {});
   revalidatePath(`/admin/jobs/${a.jobId}`);
-}
-
-export async function setJobTags(fd: FormData) {
-  await requireOwner();
-  const id = String(fd.get("id"));
-  await db.job.update({ where: { id }, data: { tags: { set: fd.getAll("tag").map((t) => ({ id: String(t) })) } } });
-  revalidatePath(`/admin/jobs/${id}`);
 }
 
 export async function setJobStatus(fd: FormData) {
@@ -527,13 +519,12 @@ export async function saveServiceInfo(fd: FormData) {
     bookable: fd.get("bookable") === "on",
     showPhoto: fd.get("showPhoto") === "on",
     active: fd.get("active") === "on",
-    tags: { set: fd.getAll("tag").map((t) => ({ id: String(t) })) },
   };
   revalidatePath("/admin/services", "layout");
   revalidatePath("/book");
   if (id) { await db.service.update({ where: { id }, data }); return; }
   const last = await db.service.aggregate({ where: { categoryId: data.categoryId }, _max: { sort: true } });
-  const created = await db.service.create({ data: { ...data, tags: { connect: data.tags.set }, sort: (last._max.sort ?? 0) + 1 } });
+  const created = await db.service.create({ data: { ...data, sort: (last._max.sort ?? 0) + 1 } });
   return { go: `/admin/services/${created.id}` };
 }
 
@@ -719,24 +710,6 @@ export async function uploadLogo(fd: FormData) {
   revalidatePath("/", "layout");
 }
 
-/* Tags */
-export async function saveTag(fd: FormData) {
-  await requireOwner();
-  const id = str(fd, "id");
-  const name = str(fd, "name");
-  if (!name) return;
-  const color = /^#[0-9a-f]{6}$/i.test(String(fd.get("color"))) ? String(fd.get("color")) : "#3a87de";
-  const clash = await db.tag.findFirst({ where: { name: { equals: name, mode: "insensitive" }, ...(id ? { NOT: { id } } : {}) } });
-  if (clash) return;
-  if (id) await db.tag.update({ where: { id }, data: { name, color } });
-  else await db.tag.create({ data: { name, color, sort: ((await db.tag.aggregate({ _max: { sort: true } }))._max.sort ?? 0) + 1 } });
-  revalidatePath("/admin", "layout");
-}
-export async function deleteTag(fd: FormData) {
-  await requireOwner();
-  await db.tag.delete({ where: { id: String(fd.get("id")) } });
-  revalidatePath("/admin", "layout");
-}
 
 /* Tax rates */
 export async function saveTaxRate(fd: FormData) {
