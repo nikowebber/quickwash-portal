@@ -10,15 +10,73 @@ import { jobTitle } from "@/components/JobCard";
 
 export const dynamic = "force-dynamic";
 
-const PX = 56; // px per hour
 
+
+// Solid blocks like Urable: green done, yellow in progress, blue booked, grey quote.
 const COLORS = {
-  QUOTE: "bg-slate-100 border-[#92949c] text-ink",
-  SCHEDULED: "bg-[#e3edfb] border-brand text-ink",
-  IN_PROGRESS: "bg-[#fff6d6] border-[#ffc409] text-ink",
-  COMPLETED: "bg-[#e3f9ec] border-[#2dd36f] text-ink",
-  CANCELED: "bg-rose-50 border-rose-400 text-rose-700 line-through",
+  QUOTE: "bg-[#d5d7dc] text-black",
+  SCHEDULED: "bg-[#9cc4f5] text-black",
+  IN_PROGRESS: "bg-[#ffd84d] text-black",
+  COMPLETED: "bg-[#66d76e] text-black",
+  CANCELED: "bg-[#f3c1c1] text-black/60 line-through",
 } as const;
+
+type CalJob = Awaited<ReturnType<typeof loadJobs>>[number];
+
+function loadJobs(from: Date, to: Date, crew?: string) {
+  return db.job.findMany({
+    where: { scheduledAt: { gte: from, lt: to }, ...(crew ? { assignments: { some: { userId: crew } } } : {}) },
+    include: jobInclude,
+    orderBy: { scheduledAt: "asc" },
+  });
+}
+
+/** "140 - 2019 VW Atlas Black/Black, 2023 Honda CRV Black/Grey", like Urable's block title. */
+function blockTitle(j: CalJob) {
+  const cars = [...new Set(j.lineItems.map((l) => l.vehicle && [l.vehicle.year, l.vehicle.make, l.vehicle.model, l.vehicle.color].filter(Boolean).join(" ")).filter(Boolean))];
+  return `${j.number} - ${cars.join(", ") || j.lineItems[0]?.name || "Job"}`;
+}
+
+/** Side-by-side lanes for jobs that overlap, so one block never hides another. */
+function lanes(list: CalJob[]) {
+  const out = new Map<string, { lane: number; of: number }>();
+  const span = (j: CalJob) => { const a = j.scheduledAt!.getTime(); return [a, a + (j.allDay ? 30 : j.durationMins) * 60000]; };
+  let group: CalJob[] = [], ends: number[] = [], groupEnd = 0;
+  const close = () => { group.forEach((j) => (out.get(j.id)!.of = ends.length)); group = []; ends = []; };
+  for (const j of list) {
+    const [a, b] = span(j);
+    if (a >= groupEnd) close();
+    let lane = ends.findIndex((e) => e <= a);
+    if (lane < 0) { lane = ends.length; ends.push(b); } else ends[lane] = b;
+    out.set(j.id, { lane, of: 1 });
+    group.push(j);
+    groupEnd = Math.max(a >= groupEnd ? 0 : groupEnd, b);
+  }
+  close();
+  return out;
+}
+
+const hm = (d: Date) => format(d, "h:mm a").toLowerCase();
+
+function JobBlock({ j, big, showDue }: { j: CalJob; big: boolean; showDue: boolean }) {
+  const t = toLocal(j.scheduledAt!);
+  const end = new Date(t.getTime() + j.durationMins * 60000);
+  const where = j.address?.split(",")[0];
+  const av = big ? "h-7 w-7 text-xs" : "h-5 w-5 text-[10px]";
+  return (
+    <>
+      <div className={`font-bold ${big ? "text-[15px]" : ""}`}>{blockTitle(j)}</div>
+      <div className="mt-0.5 flex items-center gap-1"><Icon name="pin" className={`${big ? "h-4 w-4" : "h-3 w-3"} shrink-0`} />{where && <span className="truncate">{where}</span>}</div>
+      <div className="mt-0.5 truncate">{j.customer.name}</div>
+      {showDue && <div><b>{money(jobTotals(j).due)}</b> due</div>}
+      <div className="mt-1 flex flex-wrap items-center gap-1">
+        {j.assignments.map((a) => <span key={a.userId} title={a.user.name} className={`flex ${av} items-center justify-center rounded-full font-bold text-white ring-1 ring-white/70`} style={{ background: a.user.color }}>{a.user.name.slice(0, 1)}</span>)}
+        <Icon name="userplus" className={big ? "h-6 w-6" : "h-4 w-4"} />
+      </div>
+      <div className="mt-1">{j.allDay ? "All day" : `${hm(t)} - ${hm(end)}`}</div>
+    </>
+  );
+}
 
 const VIEWS = [["agenda", "Agenda"], ["week", "Week"], ["day", "Day"]] as const;
 
@@ -33,14 +91,11 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const iso = (x: Date) => format(x, "yyyy-MM-dd");
   const from = fromLocal(iso(days[0]), 0);
   const to = fromLocal(iso(addDays(days[days.length - 1], 1)), 0);
+  const PX = view === "day" ? 96 : 64; // px per hour
   const startH = Math.min(st.openHour, 7), endH = Math.max(st.closeHour + 1, 19);
 
   const [jobs, workers] = await Promise.all([
-    db.job.findMany({
-      where: { scheduledAt: { gte: from, lt: to }, ...(crew ? { assignments: { some: { userId: crew } } } : {}) },
-      include: jobInclude,
-      orderBy: { scheduledAt: "asc" },
-    }),
+    loadJobs(from, to, crew),
     db.user.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
   ]);
   const total = jobs.filter((j) => j.status !== "CANCELED").reduce((s, j) => s + jobTotals(j).total, 0);
@@ -122,18 +177,17 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
                 const dayJobs = jobs.filter((j) => localDay(j.scheduledAt!) === iso(x));
                 return (
                   <div key={iso(x)} className="relative overflow-hidden border-l border-slate-200" style={{ backgroundImage: `repeating-linear-gradient(to bottom, transparent 0, transparent ${PX - 1}px, #e5e7eb ${PX - 1}px, #e5e7eb ${PX}px)` }}>
-                    {dayJobs.map((j) => {
+                    {(() => { const L = lanes(dayJobs); return dayJobs.map((j) => {
+                      const { lane, of } = L.get(j.id)!;
                       const t = toLocal(j.scheduledAt!);
                       const top = j.allDay ? 0 : Math.max(0, (t.getHours() + t.getMinutes() / 60 - startH) * PX);
                       const h = j.allDay ? 28 : Math.max(30, (j.durationMins / 60) * PX - 2);
                       return (
-                        <Link key={j.id} href={`/admin/jobs/${j.id}`} className={`absolute inset-x-0.5 overflow-hidden rounded border-l-4 px-1.5 py-1 text-[11px] leading-tight shadow-sm hover:z-10 hover:shadow-md ${COLORS[j.status]}`} style={{ top, height: h }}>
-                          <div className="font-bold">{j.allDay ? "All day" : format(t, "h:mm")} {jobTitle(j)}</div>
-                          <div className="truncate">{j.customer.name}</div>
-                          <div className="truncate opacity-70">{j.assignments.map((a) => a.user.name.split(" ")[0]).join(", ")}</div>
+                        <Link key={j.id} href={`/admin/jobs/${j.id}`} className={`absolute overflow-hidden rounded-md p-1.5 leading-snug hover:z-10 hover:shadow-md ${view === "day" ? "p-2.5 text-sm" : "text-[11px]"} ${COLORS[j.status]}`} style={{ top, height: h, left: `calc(${(lane / of) * 100}% + 2px)`, width: `calc(${100 / of}% - 4px)` }}>
+                          <JobBlock j={j} big={view === "day"} showDue={!st.hideRevenue} />
                         </Link>
                       );
-                    })}
+                    }); })()}
                   </div>
                 );
               })}
