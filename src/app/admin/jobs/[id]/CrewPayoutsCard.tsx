@@ -23,10 +23,9 @@ export function CrewPayoutsCard({ job, workers }: { job: Job; workers: Person[] 
       action={saveJobPayouts}
       right={s.paidOff
         ? <span className="chip bg-emerald-50 text-emerald-700">Earned {s.paidAt ? fmtDate(s.paidAt, "M/d") : ""}</span>
-        : <span className="chip bg-slate-100 text-muted">Counts once paid</span>}
+        : null}
       view={
         <>
-          <p className="mb-1 text-sm text-muted">Split of {money(s.base)} (job total before tax){s.tips > 0 ? `, plus ${money(s.tips)} in tips split evenly` : ""}.</p>
           <div className="flex items-center gap-3 border-b border-slate-100 py-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-ink text-xs font-bold text-white">QW</span>
             <div className="min-w-0 flex-1"><div className="text-[15px]">Quickwash</div><div className="text-sm text-muted">{job.businessRate}%</div></div>
