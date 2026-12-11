@@ -2,7 +2,7 @@ import Link from "next/link";
 import { format, startOfMonth, startOfWeek } from "date-fns";
 import { db } from "@/lib/db";
 import { fromLocal, localDay, money } from "@/lib/format";
-import { jobInclude, jobTotals } from "@/lib/jobs";
+import { jobInclude, jobTotals, totalsSelect } from "@/lib/jobs";
 import { JobRow } from "@/components/JobCard";
 import { Icon } from "@/components/Icon";
 
@@ -19,7 +19,7 @@ export default async function Dashboard() {
     db.job.findMany({ where: { scheduledAt: { gte: dayStart, lt: dayEnd }, status: { not: "CANCELED" } }, include: jobInclude, orderBy: { scheduledAt: "asc" } }),
     db.job.findMany({ where: { scheduledAt: { gte: dayEnd }, status: "SCHEDULED" }, include: jobInclude, orderBy: { scheduledAt: "asc" }, take: 8 }),
     db.job.findMany({ where: { status: "QUOTE" }, include: jobInclude, orderBy: { createdAt: "desc" }, take: 8 }),
-    db.job.findMany({ where: { status: "COMPLETED" }, include: jobInclude }),
+    db.job.findMany({ where: { status: "COMPLETED" }, select: totalsSelect }),
     db.payment.aggregate({ where: { paidAt: { gte: weekStart }, status: { in: ["paid", "partial_refund", "refunded"] } }, _sum: { amount: true, tip: true, refunded: true } }),
     db.payment.aggregate({ where: { paidAt: { gte: monthStart }, status: { in: ["paid", "partial_refund", "refunded"] } }, _sum: { amount: true, tip: true, refunded: true } }),
     db.job.count({ where: { source: "online", createdAt: { gte: weekStart } } }),

@@ -9,7 +9,8 @@ import { isSettled, jobInclude, jobTotals } from "@/lib/jobs";
  * It only counts toward what someone is owed once the job is fully paid.
  */
 
-type SplitJob = Parameters<typeof jobTotals>[0] & {
+type SplitJob = Omit<Parameters<typeof jobTotals>[0], "payments"> & {
+  payments: (Parameters<typeof jobTotals>[0]["payments"][number] & { paidAt: Date })[];
   status: string;
   businessRate: number;
   assignments: { userId: string; rate: number; rateCustom?: boolean; user: { name: string; color: string } }[];
