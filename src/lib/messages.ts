@@ -12,6 +12,8 @@ export const DEFAULT_TEMPLATES = {
   msgReview: "Hi {first}, thanks again for choosing {business}! Would you mind leaving us a quick review? {review}",
   msgCanceled: "Hi {first}, your appointment with {business} on {date} has been canceled. Reply here to reschedule.",
   msgReady: "Hi {first}, your vehicle is ready for pickup!",
+  msgRequested: "Hi {first}, thanks for your booking request with {business} for {date} at {time}. We'll text you once it's approved.",
+  msgDeclined: "Hi {first}, sorry, {business} can't make {date} at {time}. Reply here and we'll find another time.",
 };
 export type TemplateKey = keyof typeof DEFAULT_TEMPLATES;
 

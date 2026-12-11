@@ -11,7 +11,7 @@ import { fromLocal, toCents } from "@/lib/format";
 import { randomBytes } from "node:crypto";
 import { emailLive } from "@/lib/email";
 import { sendAccessLink } from "@/lib/loginLinks";
-import { onJobCreated, onScheduleChanged, onStatusChanged } from "@/lib/notify";
+import { onBookingApproved, onBookingDeclined, onJobCreated, onScheduleChanged, onStatusChanged } from "@/lib/notify";
 import { applyDefaultRates } from "@/lib/payouts";
 import { deletePhotos } from "@/lib/photoStore";
 import { checklistLeft, checklistRows, parseChecklist, postedChecklist } from "@/lib/checklist";
@@ -673,14 +673,14 @@ export async function saveSettings(fd: FormData) {
 
 const PREF_STRINGS = [
   "businessName", "phone", "email", "address", "website", "tagline", "primaryColor", "calDefaultView",
-  "msgScheduled", "reminder", "msgCompleted", "msgReview", "msgCanceled", "msgReady", "onMyWay", "invoice",
+  "msgScheduled", "reminder", "msgCompleted", "msgReview", "msgCanceled", "msgReady", "onMyWay", "invoice", "msgRequested", "msgDeclined",
   "quoteComment", "paymentComment", "tipPercents", "customMethods", "pdfMemo", "invoiceTerms",
   "termsUrl", "privacyUrl", "reviewUrl", "facebookUrl", "instagramUrl", "youtubeUrl", "tiktokUrl", "yelpUrl", "googleUrl",
   "defaultChecklist",
   "confirmTitle", "confirmIntro", "confirmButton", "confirmThanks", "confirmFooter",
 ] as const;
-const PREF_INTS = ["openHour", "closeHour", "slotMins", "bufferMins", "bookingDaysOut", "weekStartsOn"] as const;
-const PREF_BOOLS = ["autoTexts", "checklistRequired",
+const PREF_INTS = ["openHour", "closeHour", "slotMins", "bufferMins", "bookingDaysOut", "weekStartsOn", "minNoticeHours", "maxPerSlot"] as const;
+const PREF_BOOLS = ["autoTexts", "checklistRequired", "bookingOn", "bookingApproval",
   "confirmOn", "confirmShowPrices", "confirmShowCrew", "confirmShowNotes",
   "hideRevenue", "msgScheduledOn", "reminderOn", "msgCompletedOn", "msgReviewOn", "autoReceipt", "tipsOn",
   "pdfHideAddress", "pdfHideCustomer", "pdfHidePricing", "pdfHideQty", "pdfHideDescription",
@@ -697,6 +697,11 @@ export async function savePrefs(fd: FormData) {
   for (const k of PREF_INTS) if (fd.has(k)) { const n = Number(fd.get(k)); if (Number.isFinite(n)) data[k] = Math.round(n); }
   for (const k of String(fd.get("_bools") ?? "").split(",").filter(Boolean)) if ((PREF_BOOLS as readonly string[]).includes(k)) data[k] = fd.get(k) === "on";
   if (fd.has("_openDays")) data.openDays = fd.getAll("openDays").map(String).join(",");
+  if (fd.has("_hours")) Object.assign(data, postedHours(fd));
+  if (typeof data.minNoticeHours === "number") data.minNoticeHours = Math.max(0, Math.min(24 * 30, data.minNoticeHours));
+  if (typeof data.maxPerSlot === "number") data.maxPerSlot = Math.max(1, Math.min(20, data.maxPerSlot));
+  if (typeof data.bookingDaysOut === "number") data.bookingDaysOut = Math.max(1, Math.min(365, data.bookingDaysOut));
+  if (typeof data.slotMins === "number") data.slotMins = Math.max(5, Math.min(240, data.slotMins));
   if (fd.has("depositType")) {
     const t = String(fd.get("depositType"));
     data.depositType = ["percent", "fixed"].includes(t) ? t : "none";
@@ -856,4 +861,45 @@ export async function duplicateService(fd: FormData) {
   const copy = await db.service.create({ data: { ...rest, name: `${s.name} (copy)`, sort: s.sort + 1 } });
   revalidatePath("/admin/services");
   redirect(`/admin/services/${copy.id}`);
+}
+
+/* ---------- online booking ---------- */
+
+/** Hours card: one row per weekday (open switch, from, to). Keeps the old single range in step for the calendar grid. */
+function postedHours(fd: FormData) {
+  const hours: Record<string, [number, number]> = {};
+  for (let d = 0; d < 7; d++) {
+    const from = Number(fd.get(`from${d}`)), to = Number(fd.get(`to${d}`));
+    if (fd.get(`open${d}`) === "on" && Number.isFinite(from) && Number.isFinite(to) && to > from) hours[d] = [from, to];
+  }
+  const ranges = Object.values(hours);
+  return {
+    bookingHours: JSON.stringify(hours),
+    openDays: Object.keys(hours).join(","),
+    ...(ranges.length ? { openHour: Math.floor(Math.min(...ranges.map((r) => r[0])) / 60), closeHour: Math.min(24, Math.ceil(Math.max(...ranges.map((r) => r[1])) / 60)) } : {}),
+  };
+}
+
+export async function addBookingBlock(fd: FormData) {
+  await requireOwner();
+  const start = String(fd.get("start") ?? ""), end = String(fd.get("end") || start);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) return { error: "Pick a date." };
+  await db.bookingBlock.create({ data: { start: start <= end ? start : end, end: start <= end ? end : start, note: String(fd.get("note") ?? "").trim() || null } });
+  revalidatePath("/admin/preferences/booking");
+}
+
+export async function deleteBookingBlock(fd: FormData) {
+  await requireOwner();
+  await db.bookingBlock.deleteMany({ where: { id: String(fd.get("id")) } });
+  revalidatePath("/admin/preferences/booking");
+}
+
+/** Approve or decline an online booking request (Square Appointments' Accept / Decline). */
+export async function answerBooking(fd: FormData) {
+  await requireOwner();
+  const id = String(fd.get("id"));
+  const approve = fd.get("answer") === "approve";
+  const { count } = await db.job.updateMany({ where: { id, status: "REQUESTED" }, data: { status: approve ? "SCHEDULED" : "CANCELED" } });
+  if (count) after(() => (approve ? onBookingApproved(id) : onBookingDeclined(id)));
+  revalidatePath("/admin", "layout");
 }

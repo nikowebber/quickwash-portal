@@ -14,7 +14,7 @@ const PUBLIC: Group = {
   title: "Public",
   desc: "Anyone can open these.",
   pages: [
-    { href: "/book", title: "Book a wash", note: "Online booking form for customers" },
+    { href: "/book", title: "Book a wash", note: "Online booking form for customers (add ?embed=1 for the website version)" },
     { href: "/login", title: "Sign in", note: "Owner and crew login" },
     { href: "/forgot-password", title: "Forgot password", note: "Emails a link to choose a new password" },
     { href: "/privacy", title: "Privacy Policy" },

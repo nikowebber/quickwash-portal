@@ -82,10 +82,36 @@ export function onNewBooking(jobId: string) {
   return safe("booking", async () => {
     const j = await loadJob(jobId);
     if (!j) return;
+    const request = j.status === "REQUESTED";
     await pushToUsers(await ownersWith("pushBookings"), {
-      title: `New booking: ${j.customer.name}`, body: `${what(j)} · ${when(j.scheduledAt)}`, url: adminUrl(j), tag: `job-${j.id}`,
+      title: `${request ? "Booking request" : "New booking"}: ${j.customer.name}`, body: `${what(j)} · ${when(j.scheduledAt)}`, url: adminUrl(j), tag: `job-${j.id}`,
     });
-    await autoText(j, "msgScheduled", "scheduled");
+    if (request) await bookingText(j, "msgRequested", "requested");
+    else await autoText(j, "msgScheduled", "scheduled");
+  });
+}
+
+/** Request received / declined texts for online booking requests. They follow the "Customer texts" switch and the customer's own text switches. */
+async function bookingText(job: LoadedJob, key: "msgRequested" | "msgDeclined", kind: string) {
+  if (!textsLive() || !job.customer.phone || !job.customer.remindersOn) return;
+  const st = await getSettings();
+  if (!st.autoTexts) return;
+  await sendText({ to: job.customer.phone, body: await jobText(job, key), kind, customerId: job.customerId, jobId: job.id });
+}
+
+/** The owner approved an online booking request. */
+export function onBookingApproved(jobId: string) {
+  return safe("approved", async () => {
+    const j = await loadJob(jobId);
+    if (j) await autoText(j, "msgScheduled", "scheduled");
+  });
+}
+
+/** The owner declined an online booking request. */
+export function onBookingDeclined(jobId: string) {
+  return safe("declined", async () => {
+    const j = await loadJob(jobId);
+    if (j) await bookingText(j, "msgDeclined", "declined");
   });
 }
 
