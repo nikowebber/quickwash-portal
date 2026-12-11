@@ -17,18 +17,18 @@ export const dynamic = "force-dynamic";
 
 export default async function WorkerHome() {
   const s = await requireUser();
-  const me = await db.user.findUniqueOrThrow({ where: { id: s.uid } });
   const today = localDay();
   const dayStart = fromLocal(today, 0);
   const mine = { assignments: { some: { userId: s.uid } } };
-  const [todays, upcoming, monthDone, bal] = await Promise.all([
+  const [me, todays, upcoming, monthDone, bal, cal] = await Promise.all([
+    db.user.findUniqueOrThrow({ where: { id: s.uid } }),
     db.job.findMany({ where: { ...mine, scheduledAt: { gte: dayStart, lt: fromLocal(today, 1440) }, status: { not: "CANCELED" } }, include: jobInclude, orderBy: { scheduledAt: "asc" } }),
     db.job.findMany({ where: { ...mine, scheduledAt: { gte: fromLocal(today, 1440), lt: addDays(dayStart, 14) }, status: "SCHEDULED" }, include: jobInclude, orderBy: { scheduledAt: "asc" } }),
     db.job.count({ where: { ...mine, status: "COMPLETED", completedAt: { gte: startOfMonth(dayStart) } } }),
     balance(s.uid),
+    s.role === "OWNER" ? null : Promise.all([siteOrigin(), calendarToken(s.uid)]).then(([o, t]) => calendarLinks(o, t)),
   ]);
   const earned = bal.list.filter((e) => e.counted && e.paidAt >= startOfMonth(dayStart)).reduce((sum, e) => sum + e.share.total, 0);
-  const cal = s.role === "OWNER" ? null : calendarLinks(await siteOrigin(), await calendarToken(s.uid));
   const next14 = Array.from({ length: 7 }, (_, i) => addDays(new Date(today + "T12:00:00"), i));
 
   return (

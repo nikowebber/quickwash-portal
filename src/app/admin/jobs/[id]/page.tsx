@@ -43,10 +43,9 @@ export const dynamic = "force-dynamic";
 
 export default async function JobPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; add?: string; pf?: string; sqerr?: string; sqok?: string; adjerr?: string; ckerr?: string }> }) {
   const { id } = await params;
-  const me = await getSession();
   const sp = await searchParams;
   const tab = sp.tab ?? "overview";
-  const job = await db.job.findUnique({
+  const [me, job, services, workers, settings, presets, taxRates, h, sentTexts] = await Promise.all([getSession(), db.job.findUnique({
     where: { id },
     include: {
       customer: { include: { vehicles: true } },
@@ -59,16 +58,16 @@ export default async function JobPage({ params, searchParams }: { params: Promis
       adjustments: true,
       inspections: inspectionSummarySelect,
     },
-  });
-  if (!job) notFound();
-  const [services, workers, settings, presets, taxRates, h] = await Promise.all([
+  }),
     db.service.findMany({ where: { active: true }, orderBy: [{ category: { sort: "asc" } }, { sort: "asc" }] }),
     db.user.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
     getSettings(),
     db.feeDiscount.findMany({ orderBy: [{ sort: "asc" }, { name: "asc" }] }),
     db.taxRate.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
     headers(),
+    db.textMessage.findMany({ where: { jobId: id, direction: "out" }, orderBy: { createdAt: "desc" }, take: 20 }),
   ]);
+  if (!job) notFound();
   const t = jobTotals(job);
   const c = job.customer;
   const local = job.scheduledAt ? toLocal(job.scheduledAt) : null;
@@ -80,7 +79,6 @@ export default async function JobPage({ params, searchParams }: { params: Promis
   const ctx = { businessName: settings.businessName, customerName: c.name, scheduledAt: job.scheduledAt, total: money(t.due || t.total), link: `${origin}/i/${job.id}`, review: settings.reviewUrl, confirm: apptPath ? `${origin}${apptPath}` : "" };
   const tpl = templates(settings);
   const live = textsLive() && Boolean(c.phone) && c.smsConsent;
-  const sentTexts = await db.textMessage.findMany({ where: { jobId: job.id, direction: "out" }, orderBy: { createdAt: "desc" }, take: 20 });
   const lastSent = (kind: string) => sentTexts.find((m) => m.kind === kind && m.status !== "failed");
   const base = `/admin/jobs/${job.id}`;
   const sections = [

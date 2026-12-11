@@ -8,7 +8,7 @@ export function adjustmentAmount(a: Adj, subtotal: number) {
   return a.kind === "fee" ? amt : -amt;
 }
 
-export function jobTotals(job: { lineItems: LineItem[]; payments: Payment[]; discount: number; taxRate: number; adjustments?: Adj[]; customer?: { taxExempt?: boolean } }) {
+export function jobTotals(job: { lineItems: Pick<LineItem, "qty" | "unitPrice">[]; payments: Pick<Payment, "status" | "amount" | "refunded" | "tip">[]; discount: number; taxRate: number; adjustments?: Adj[]; customer?: { taxExempt?: boolean } }) {
   const subtotal = job.lineItems.reduce((s, li) => s + li.qty * li.unitPrice, 0);
   const adjust = (job.adjustments ?? []).reduce((s, a) => s + adjustmentAmount(a, subtotal), 0);
   const afterDiscount = Math.max(0, subtotal + adjust - job.discount);
@@ -26,6 +26,16 @@ export const jobInclude = {
   payments: { orderBy: { paidAt: "asc" as const } },
   assignments: { include: { user: true } },
   adjustments: true,
+} as const;
+
+/** Just what jobTotals needs, for summing many jobs. */
+export const totalsSelect = {
+  discount: true,
+  taxRate: true,
+  customer: { select: { taxExempt: true } },
+  lineItems: { select: { qty: true, unitPrice: true } },
+  payments: { select: { status: true, amount: true, refunded: true, tip: true } },
+  adjustments: { select: { kind: true, mode: true, value: true } },
 } as const;
 
 export function vehicleLabel(v: { year?: string | null; make: string; model: string; color?: string | null }) {
