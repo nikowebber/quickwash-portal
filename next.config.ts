@@ -9,7 +9,12 @@ const nextConfig: NextConfig = {
   },
   // The push-alert service worker must never be cached, or phones keep an old copy.
   async headers() {
-    return [{ source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }, { key: "Service-Worker-Allowed", value: "/" }] }];
+    return [
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }, { key: "Service-Worker-Allowed", value: "/" }] },
+      // The booking form can sit inside quickwashct.com (Elementor HTML widget, via /embed.js).
+      { source: "/book", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'self' https://quickwashct.com https://*.quickwashct.com" }] },
+      { source: "/embed.js", headers: [{ key: "Cache-Control", value: "public, max-age=300" }] },
+    ];
   },
 };
 

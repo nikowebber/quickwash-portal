@@ -14,6 +14,7 @@ enum Role {
 }
 
 enum JobStatus {
+  REQUESTED // online booking waiting for the owner's approval
   QUOTE
   SCHEDULED
   IN_PROGRESS
@@ -373,6 +374,14 @@ model Settings {
   msgReviewOn   Boolean @default(false)
   msgCanceled   String @default("Hi {first}, your appointment with {business} on {date} has been canceled. Reply here to reschedule.")
   msgReady      String @default("Hi {first}, your vehicle is ready for pickup!")
+  // Online booking (Preferences › Online Booking)
+  bookingOn      Boolean @default(true)
+  bookingApproval Boolean @default(true) // online bookings come in as REQUESTED until approved
+  bookingHours   String  @default("") // JSON {"1":[480,1080],...} minutes per weekday (0=Sun); "" = openDays/openHour/closeHour
+  minNoticeHours Int     @default(24)
+  maxPerSlot     Int     @default(1) // jobs at the same time
+  msgRequested   String  @default("Hi {first}, thanks for your booking request with {business} for {date} at {time}. We'll text you once it's approved.")
+  msgDeclined    String  @default("Hi {first}, sorry, {business} can't make {date} at {time}. Reply here and we'll find another time.")
   autoTexts     Boolean @default(true) // send the switched-on messages automatically once texting is connected
   quoteComment  String @default("")
   paymentComment String @default("")
@@ -519,4 +528,13 @@ model Coupon {
   maxUses   Int?
   uses      Int       @default(0)
   createdAt DateTime  @default(now())
+}
+
+/// Days closed to online booking (vacations, holidays). Inclusive local dates.
+model BookingBlock {
+  id        String   @id @default(cuid())
+  start     String // YYYY-MM-DD
+  end       String // YYYY-MM-DD
+  note      String?
+  createdAt DateTime @default(now())
 }

@@ -10,6 +10,7 @@ export const dynamic = "force-dynamic";
 
 const TABS: { key: JobStatus | "ALL"; label: string }[] = [
   { key: "ALL", label: "All" },
+  { key: "REQUESTED", label: "Requests" },
   { key: "QUOTE", label: "Quotes" },
   { key: "SCHEDULED", label: "Scheduled" },
   { key: "IN_PROGRESS", label: "In Progress" },

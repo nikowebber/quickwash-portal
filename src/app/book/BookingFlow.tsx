@@ -1,16 +1,17 @@
 "use client";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { SMS_CONSENT_TEXT, SMS_TERMS_PATH } from "@/lib/consent";
-import { addDays, format } from "date-fns";
+import { format } from "date-fns";
 import { moneyShort as money } from "@/lib/format";
 import { minsLabel } from "@/lib/time";
 import { getSlots, submitBooking } from "./actions";
 import { AddressInput } from "@/components/AddressInput";
 import { isStaleDeploy } from "@/lib/staleDeploy";
+import { scrollParentTo } from "./EmbedResize";
 
 type Svc = { id: string; name: string; description: string | null; priceStandard: number; priceLarge: number | null; isPackage: boolean; durationMins: number };
 
-export function BookingFlow({ services, today, daysOut, openDays, phone, business = "Quickwash" }: { services: Svc[]; today: string; daysOut: number; openDays: number[]; phone: string; business?: string }) {
+export function BookingFlow({ services, days: dayList, phone, business = "Quickwash", embed = false, approval = true }: { services: Svc[]; days: string[]; phone: string; business?: string; embed?: boolean; approval?: boolean }) {
   const packages = services.filter((s) => s.isPackage);
   const addons = services.filter((s) => !s.isPackage);
   const [pkg, setPkg] = useState<string>("");
@@ -22,15 +23,14 @@ export function BookingFlow({ services, today, daysOut, openDays, phone, busines
   const [error, setError] = useState("");
   const [done, setDone] = useState<number | null>(null);
   const [appointment, setAppointment] = useState<string | null>(null);
+  const [requested, setRequested] = useState(false);
+  const doneRef = useRef<HTMLDivElement>(null);
   const [pending, start] = useTransition();
   const ids = useMemo(() => (pkg ? [pkg, ...extras] : []), [pkg, extras]);
   const price = (s: Svc) => (size === "LARGE" && s.priceLarge != null ? s.priceLarge : s.priceStandard);
   const total = services.filter((s) => ids.includes(s.id)).reduce((t, s) => t + price(s), 0);
 
-  const days = useMemo(() => {
-    const base = new Date(today + "T12:00:00");
-    return Array.from({ length: daysOut }, (_, i) => addDays(base, i)).filter((d) => openDays.includes(d.getDay()));
-  }, [today, daysOut, openDays]);
+  const days = useMemo(() => dayList.map((d) => new Date(d + "T12:00:00")), [dayList]);
 
   useEffect(() => {
     if (!date || !ids.length) return;
@@ -39,15 +39,17 @@ export function BookingFlow({ services, today, daysOut, openDays, phone, busines
     getSlots(date, ids).then(setSlots);
   }, [date, ids]);
 
+  useEffect(() => { if (done && embed) scrollParentTo(doneRef.current); }, [done, embed]);
+
   if (done)
     return (
-      <div className="card p-8 text-center">
+      <div ref={doneRef} className="card p-8 text-center">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-2xl text-emerald-600">✓</div>
-        <h2 className="mt-4 text-2xl font-bold text-navy">You&apos;re booked!</h2>
+        <h2 className="mt-4 text-2xl font-bold text-navy">{requested ? "Request sent!" : "You're booked!"}</h2>
         <p className="mt-2 text-slate-600">
-          {format(new Date(date + "T12:00:00"), "EEEE, MMMM d")} at {minsLabel(minutes!)}. We&apos;ll text you to confirm the location before we arrive.
+          {format(new Date(date + "T12:00:00"), "EEEE, MMMM d")} at {minsLabel(minutes!)}. {requested ? "We'll text you once it's approved." : "We'll text you to confirm the location before we arrive."}
         </p>
-        {appointment && <a href={appointment} className="btn-primary mt-5">View your appointment</a>}
+        {appointment && !requested && <a href={appointment} target={embed ? "_blank" : undefined} className="btn-primary mt-5">View your appointment</a>}
         <p className="mt-1 text-sm text-slate-400">Booking #{done} · Questions? Text {phone}</p>
       </div>
     );
@@ -68,7 +70,7 @@ export function BookingFlow({ services, today, daysOut, openDays, phone, busines
         setError(isStaleDeploy(err) ? "This page is out of date. Please reload it and book again." : "Couldn't book. Check your connection and try again.");
         return;
       }
-      if (r.ok) { setDone(r.number); setAppointment(r.appointment); }
+      if (r.ok) { setDone(r.number); setAppointment(r.appointment); setRequested(r.requested); }
       else setError(r.error);
     });
   }
@@ -112,6 +114,7 @@ export function BookingFlow({ services, today, daysOut, openDays, phone, busines
 
       {pkg && (
         <Step n={3} title="Pick a day & time">
+          {days.length === 0 && <p className="text-sm text-slate-500">No open days right now. Text {phone}.</p>}
           <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-2">
             {days.map((d) => {
               const iso = format(d, "yyyy-MM-dd");
@@ -164,7 +167,7 @@ export function BookingFlow({ services, today, daysOut, openDays, phone, busines
                 <div className="font-display text-2xl font-extrabold text-navy">{money(total)}</div>
                 <div className="text-xs text-slate-400">Pay after the service</div>
               </div>
-              <button className="btn-gold px-8 py-3 text-base" disabled={pending}>{pending ? "Booking…" : "Book it"}</button>
+              <button className="btn-gold px-8 py-3 text-base" disabled={pending}>{pending ? "Sending…" : approval ? "Request booking" : "Book it"}</button>
             </div>
             {error && <p className="text-sm text-rose-600 sm:col-span-2">{error}</p>}
           </form>

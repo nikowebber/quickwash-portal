@@ -30,7 +30,7 @@ import type { TemplateKey } from "@/lib/messages";
 import { autoOn, REMINDERS } from "@/lib/reminders";
 import { ReminderRow } from "@/components/ReminderRow";
 import {
-  addAdjustment, addLineItem, deleteJob, removeAdjustment, saveLineItems, setJobStatus,
+  addAdjustment, answerBooking, addLineItem, deleteJob, removeAdjustment, saveLineItems, setJobStatus,
   saveJobChecklist, updateJobNotes, updateJobSchedule,
 } from "../../actions";
 import { setChecklistItem } from "@/app/worker/actions";
@@ -125,7 +125,15 @@ export default async function JobPage({ params, searchParams }: { params: Promis
 
       {tab === "overview" && (
         <div className="mx-auto max-w-5xl space-y-3">
-          <StatusStepper status={job.status} id={job.id} action={setJobStatus} />
+          {job.status === "REQUESTED" ? (
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3">
+              <span className="flex-1 font-semibold text-orange-800">Booking request</span>
+              <form action={answerBooking}><input type="hidden" name="id" value={job.id} /><input type="hidden" name="answer" value="decline" />
+                <ConfirmButton message="Decline this booking?" className="btn-ghost">Decline</ConfirmButton></form>
+              <form action={answerBooking}><input type="hidden" name="id" value={job.id} /><input type="hidden" name="answer" value="approve" />
+                <button className="btn-primary">Approve</button></form>
+            </div>
+          ) : <StatusStepper status={job.status} id={job.id} action={setJobStatus} />}
           <p className="text-center text-[15px] text-muted">
             {job.status === "COMPLETED" && job.completedAt ? <>Completed: <b className="text-ink">{fmtDate(job.completedAt, "M/d/yy")}, {fmtTime(job.completedAt)}</b></>
               : job.scheduledAt ? <>Scheduled: <b className="text-ink">{fmtDate(job.scheduledAt, "EEE M/d/yy")}, {fmtTime(job.scheduledAt)}</b></> : "Not scheduled yet"}
