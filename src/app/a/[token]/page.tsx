@@ -46,6 +46,7 @@ export default async function AppointmentPage({ params }: { params: Promise<{ to
 
   const state =
     job.status === "CANCELED" ? { tone: "bg-rose-50 text-rose-700 border-rose-200", icon: "close", title: "This appointment was canceled", body: st.phone ? `Call or text ${st.phone} to book a new time.` : "" }
+    : job.status === "REQUESTED" ? { tone: "bg-orange-50 text-orange-800 border-orange-200", icon: "calendar", title: "Request sent", body: "We'll text you once it's approved." }
     : job.status === "COMPLETED" ? { tone: "bg-slate-50 text-ink border-[var(--line-strong)]", icon: "check", title: "All done", body: `Thanks for choosing ${st.businessName}!` }
     : job.confirmedAt ? { tone: "bg-emerald-50 text-emerald-800 border-emerald-200", icon: "check", title: "Confirmed", body: text(st.confirmThanks, PAGE_DEFAULTS.confirmThanks) }
     : !job.scheduledAt ? { tone: "bg-slate-50 text-ink border-[var(--line-strong)]", icon: "calendar", title: "Not scheduled yet", body: "We'll text you once a time is set." }

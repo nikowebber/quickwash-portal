@@ -15,7 +15,8 @@ export default async function Dashboard() {
   const weekStart = startOfWeek(dayStart, { weekStartsOn: 1 });
   const monthStart = startOfMonth(dayStart);
 
-  const [todays, upcoming, quotes, open, weekPay, monthPay, onlineNew] = await Promise.all([
+  const [requests, todays, upcoming, quotes, open, weekPay, monthPay, onlineNew] = await Promise.all([
+    db.job.findMany({ where: { status: "REQUESTED" }, include: jobInclude, orderBy: { scheduledAt: "asc" } }),
     db.job.findMany({ where: { scheduledAt: { gte: dayStart, lt: dayEnd }, status: { not: "CANCELED" } }, include: jobInclude, orderBy: { scheduledAt: "asc" } }),
     db.job.findMany({ where: { scheduledAt: { gte: dayEnd }, status: "SCHEDULED" }, include: jobInclude, orderBy: { scheduledAt: "asc" }, take: 8 }),
     db.job.findMany({ where: { status: "QUOTE" }, include: jobInclude, orderBy: { createdAt: "desc" }, take: 8 }),
@@ -53,6 +54,11 @@ export default async function Dashboard() {
         ))}
       </div>
 
+      {requests.length > 0 && (
+        <Section title={`Booking requests (${requests.length})`} empty="" more="/admin/jobs?status=REQUESTED">
+          {requests.map((j) => <JobRow key={j.id} job={j} href={`/admin/jobs/${j.id}`} />)}
+        </Section>
+      )}
       <Section title={`Today's jobs (${todays.length})`} empty="Nothing on the schedule today.">
         {todays.map((j) => <JobRow key={j.id} job={j} href={`/admin/jobs/${j.id}`} />)}
       </Section>

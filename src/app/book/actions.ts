@@ -41,12 +41,14 @@ const Booking = z.object({
 
 export type BookingInput = z.infer<typeof Booking>;
 
-export async function submitBooking(input: BookingInput): Promise<{ ok: true; number: number; appointment: string } | { ok: false; error: string }> {
+export async function submitBooking(input: BookingInput): Promise<{ ok: true; number: number; appointment: string; requested: boolean } | { ok: false; error: string }> {
   const parsed = Booking.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Please fill in all required fields." };
   const b = parsed.data;
   if (!b.addressConfirmed && (await checkAddress(b.address)).status === "notfound")
     return { ok: false, error: "We couldn't find that address on the map. Check the house number, street and town, or tick \"This address is correct\"." };
+  const st = await getSettings();
+  if (!st.bookingOn) return { ok: false, error: `Online booking is closed. Text ${st.phone}.` };
   const { services, duration } = await durationFor(b.serviceIds);
   if (!services.some((s) => s.isPackage)) return { ok: false, error: "Please choose a package." };
   const slots = await openSlots(b.date, duration);
@@ -64,14 +66,13 @@ export async function submitBooking(input: BookingInput): Promise<{ ok: true; nu
   }
   const vehicle = await db.vehicle.create({ data: { customerId: customer.id, year: b.year || null, make: b.make, model: b.model ?? "", color: b.color || null, size: b.size } });
   const large = b.size === "LARGE";
-  const st = await getSettings();
   const ordered = [...services].sort((a, c) => Number(c.isPackage) - Number(a.isPackage));
 
   const job = await db.job.create({
     data: {
       taxRate: st.defaultTaxRate,
       customerId: customer.id,
-      status: "SCHEDULED",
+      status: st.bookingApproval ? "REQUESTED" : "SCHEDULED",
       source: "online",
       confirmToken: newAppointmentToken(),
       scheduledAt: fromLocal(b.date, b.minutes),
@@ -90,5 +91,5 @@ export async function submitBooking(input: BookingInput): Promise<{ ok: true; nu
     },
   });
   after(() => onNewBooking(job.id));
-  return { ok: true, number: job.number, appointment: appointmentPath(job.confirmToken!) };
+  return { ok: true, number: job.number, appointment: appointmentPath(job.confirmToken!), requested: job.status === "REQUESTED" };
 }

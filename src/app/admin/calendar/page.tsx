@@ -12,8 +12,9 @@ export const dynamic = "force-dynamic";
 
 
 
-// Solid blocks like Urable: green done, yellow in progress, blue booked, grey quote.
+// Solid blocks like Urable: green done, yellow in progress, blue booked, grey quote. Booking requests are dashed until approved.
 const COLORS = {
+  REQUESTED: "bg-white text-black outline-2 -outline-offset-2 outline-dashed outline-[#3a87de]",
   QUOTE: "bg-[#d5d7dc] text-black",
   SCHEDULED: "bg-[#9cc4f5] text-black",
   IN_PROGRESS: "bg-[#ffd84d] text-black",

@@ -35,6 +35,7 @@ export function localDay(d: Date = new Date()) {
 }
 
 export const STATUS_LABEL = {
+  REQUESTED: "Requested",
   QUOTE: "Quote",
   SCHEDULED: "Scheduled",
   IN_PROGRESS: "In Progress",
@@ -43,6 +44,7 @@ export const STATUS_LABEL = {
 } as const;
 
 export const STATUS_STYLE = {
+  REQUESTED: "bg-orange-50 text-orange-700",
   QUOTE: "bg-slate-100 text-slate-700",
   SCHEDULED: "bg-blue-50 text-blue-700",
   IN_PROGRESS: "bg-amber-50 text-amber-800",
@@ -52,6 +54,7 @@ export const STATUS_STYLE = {
 
 /** Solid status color (dots, calendar bars, the current step). */
 export const STATUS_DOT = {
+  REQUESTED: "bg-orange-400",
   QUOTE: "bg-slate-400",
   SCHEDULED: "bg-blue-500",
   IN_PROGRESS: "bg-amber-400",
@@ -60,6 +63,7 @@ export const STATUS_DOT = {
 } as const;
 
 export const STATUS_BORDER = {
+  REQUESTED: "border-orange-400",
   QUOTE: "border-slate-400",
   SCHEDULED: "border-blue-500",
   IN_PROGRESS: "border-amber-400",

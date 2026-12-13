@@ -12,7 +12,7 @@ import { DetailHeader } from "@/components/DetailHeader";
 import { EditCard, Field, FlagRow, InfoRow, Toggle } from "@/components/EditCard";
 import { Icon } from "@/components/Icon";
 import {
-  deleteFeeDiscount, deleteTaxRate, saveFeeDiscount, savePrefs, saveTaxRate, uploadLogo,
+  addBookingBlock, deleteBookingBlock, deleteFeeDiscount, deleteTaxRate, saveFeeDiscount, savePrefs, saveTaxRate, uploadLogo,
 } from "../../actions";
 import { PREF_SECTIONS } from "../sections";
 import { requireOwner } from "@/lib/auth";
@@ -22,11 +22,13 @@ import { smsConfig } from "@/lib/sms";
 import { PushCard } from "@/components/PushSetup";
 import { ChecklistEditor } from "@/components/ChecklistEditor";
 import { parseChecklist } from "@/lib/checklist";
+import { EmbedCode } from "@/components/EmbedCode";
+import { weekHours } from "@/lib/availability";
+import { headers } from "next/headers";
 import { PAGE_DEFAULTS, PAGE_PLACEHOLDERS, appointmentPath, appointmentToken } from "@/lib/appointment";
 
 export const dynamic = "force-dynamic";
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const hour = (h: number) => (h === 0 || h === 24 ? "12 am" : h === 12 ? "12 pm" : h > 12 ? `${h - 12} pm` : `${h} am`);
 
 /** Hidden list of the switches in a card, so savePrefs can turn off the unticked ones. */
 const Bools = ({ names }: { names: string[] }) => <input type="hidden" name="_bools" value={names.join(",")} />;
@@ -45,6 +47,7 @@ export default async function PrefSection({ params }: { params: Promise<{ sectio
       <div className="mx-auto max-w-3xl space-y-3">
         {section === "branding" && <Branding s={s} />}
         {section === "calendar" && <Calendar s={s} />}
+        {section === "booking" && <Booking s={s} t={t} />}
         {section === "job" && <Job s={s} t={t} />}
         {section === "appointment" && <Appointment s={s} t={t} />}
         {section === "notifications" && <Notifications s={s} />}
@@ -110,7 +113,6 @@ function Branding({ s }: { s: S }) {
 }
 
 function Calendar({ s }: { s: S }) {
-  const open = s.openDays.split(",").map(Number);
   return (
     <>
       <EditCard
@@ -128,35 +130,104 @@ function Calendar({ s }: { s: S }) {
           <Toggle name="hideRevenue" label="Hide revenue totals" defaultChecked={s.hideRevenue} />
         </>}
       />
+    </>
+  );
+}
+
+const hm = (m: number) => { const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}${mm ? `:${String(mm).padStart(2, "0")}` : ""} ${h < 12 || h === 24 ? "am" : "pm"}`; };
+const HALF_HOURS = Array.from({ length: 49 }, (_, i) => i * 30);
+const NOTICE = [0, 1, 2, 4, 8, 12, 24, 48, 72, 168];
+const noticeLabel = (h: number) => (h === 0 ? "None" : h % 24 === 0 ? `${h / 24} day${h === 24 ? "" : "s"}` : `${h} hour${h === 1 ? "" : "s"}`);
+const dayLabel = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+
+async function Booking({ s, t }: { s: S; t: T }) {
+  const h = await headers();
+  const origin = `https://${h.get("host")}`;
+  const today = localDay();
+  const blocks = await db.bookingBlock.findMany({ where: { end: { gte: today } }, orderBy: { start: "asc" } });
+  const hours = weekHours(s);
+  const code = `<div id="quickwash-booking"></div>\n<script src="${origin}/embed.js" async></script>`;
+  return (
+    <>
       <EditCard
-        title="Operating hours & online booking"
+        title="Online Booking"
         action={savePrefs}
+        right={<a href="/book" target="_blank" className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-ink hover:bg-black/[0.05]">Open</a>}
         view={<>
-          <InfoRow label="Hours">{hour(s.openHour)} to {hour(s.closeHour)}</InfoRow>
-          <InfoRow label="Days">{open.sort().map((d) => DAYS[d].slice(0, 3)).join(", ")}</InfoRow>
-          <InfoRow label="Booking time step">{s.slotMins} minutes</InfoRow>
-          <InfoRow label="Drive buffer between jobs">{s.bufferMins} minutes</InfoRow>
-          <InfoRow label="Customers can book up to">{s.bookingDaysOut} days ahead</InfoRow>
+          <FlagRow label="Accept online bookings" on={s.bookingOn} />
+          <FlagRow label="Approve each booking" on={s.bookingApproval} />
         </>}
         form={<>
-          <input type="hidden" name="_openDays" value="1" />
+          <Bools names={["bookingOn", "bookingApproval"]} />
+          <Toggle name="bookingOn" label="Accept online bookings" defaultChecked={s.bookingOn} />
+          <Toggle name="bookingApproval" label="Approve each booking" defaultChecked={s.bookingApproval} />
+        </>}
+      />
+      <section className="card">
+        <div className="card-head mb-1 px-4 py-2.5"><h2 className="h-card">Website embed</h2></div>
+        <div className="px-4 pb-4"><EmbedCode code={code} /></div>
+      </section>
+      <EditCard
+        title="Booking hours"
+        action={savePrefs}
+        view={<>{DAYS.map((d, i) => <div key={d} className="flex justify-between border-b border-slate-100 py-2 text-[15px] last:border-0"><span>{d}</span><span className={hours[i] ? "" : "text-muted"}>{hours[i] ? `${hm(hours[i]![0])} – ${hm(hours[i]![1])}` : "Closed"}</span></div>)}</>}
+        form={<>
+          <input type="hidden" name="_hours" value="1" />
+          {DAYS.map((d, i) => (
+            <div key={d} className="grid grid-cols-[6.5rem_1fr_1fr] items-center gap-2">
+              <label className="flex cursor-pointer items-center gap-2 text-[15px]"><input type="checkbox" name={`open${i}`} defaultChecked={Boolean(hours[i])} className="switch" />{d.slice(0, 3)}</label>
+              <select name={`from${i}`} defaultValue={hours[i]?.[0] ?? 480} className="input">{HALF_HOURS.slice(0, -1).map((m) => <option key={m} value={m}>{hm(m)}</option>)}</select>
+              <select name={`to${i}`} defaultValue={hours[i]?.[1] ?? 1080} className="input">{HALF_HOURS.slice(1).map((m) => <option key={m} value={m}>{hm(m)}</option>)}</select>
+            </div>
+          ))}
+        </>}
+      />
+      <EditCard
+        title="Booking rules"
+        action={savePrefs}
+        view={<>
+          <InfoRow label="Minimum notice">{noticeLabel(s.minNoticeHours)}</InfoRow>
+          <InfoRow label="Book up to">{s.bookingDaysOut} days ahead</InfoRow>
+          <InfoRow label="Jobs at the same time">{s.maxPerSlot}</InfoRow>
+          <InfoRow label="Time slots every">{s.slotMins} minutes</InfoRow>
+          <InfoRow label="Drive buffer between jobs">{s.bufferMins} minutes</InfoRow>
+        </>}
+        form={<>
+          <Field label="Minimum notice"><select name="minNoticeHours" defaultValue={NOTICE.includes(s.minNoticeHours) ? s.minNoticeHours : 24}>{NOTICE.map((n) => <option key={n} value={n}>{noticeLabel(n)}</option>)}</select></Field>
+          <Field label="Book up to (days ahead)"><input name="bookingDaysOut" type="number" min={1} max={365} defaultValue={s.bookingDaysOut} /></Field>
+          <Field label="Jobs at the same time"><input name="maxPerSlot" type="number" min={1} max={20} defaultValue={s.maxPerSlot} /></Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="First start"><select name="openHour" defaultValue={s.openHour}>{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hour(h)}</option>)}</select></Field>
-            <Field label="Must finish by"><select name="closeHour" defaultValue={s.closeHour}>{Array.from({ length: 24 }, (_, h) => <option key={h + 1} value={h + 1}>{hour(h + 1)}</option>)}</select></Field>
-          </div>
-          <div>
-            <div className="label">Days</div>
-            <div className="flex flex-wrap gap-2">{DAYS.map((d, i) => (
-              <label key={d} className="flex cursor-pointer items-center gap-1.5 rounded border border-slate-300 px-3 py-2 text-sm has-[:checked]:border-brand has-[:checked]:bg-brand has-[:checked]:text-white">
-                <input type="checkbox" name="openDays" value={i} defaultChecked={open.includes(i)} className="sr-only" /> {d.slice(0, 3)}
-              </label>
-            ))}</div>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Booking time step (min)"><input name="slotMins" type="number" step={15} min={15} defaultValue={s.slotMins} /></Field>
+            <Field label="Time slots every (min)"><select name="slotMins" defaultValue={s.slotMins}>{[15, 30, 45, 60, 90, 120].map((n) => <option key={n} value={n}>{n}</option>)}</select></Field>
             <Field label="Drive buffer (min)"><input name="bufferMins" type="number" step={5} min={0} defaultValue={s.bufferMins} /></Field>
           </div>
-          <Field label="Book up to (days ahead)"><input name="bookingDaysOut" type="number" min={1} defaultValue={s.bookingDaysOut} /></Field>
+        </>}
+      />
+      <section className="card">
+        <div className="card-head mb-1 px-4 py-2.5"><h2 className="h-card">Blocked dates</h2></div>
+        {blocks.map((b) => (
+          <div key={b.id} className="flex items-center gap-3 border-b border-slate-100 px-4 py-2.5 text-[15px]">
+            <span className="flex-1">{dayLabel(b.start)}{b.end !== b.start && <> – {dayLabel(b.end)}</>}{b.note && <span className="text-muted"> · {b.note}</span>}</span>
+            <form action={deleteBookingBlock}><input type="hidden" name="id" value={b.id} /><button className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Remove"><Icon name="trash" className="h-4 w-4" /></button></form>
+          </div>
+        ))}
+        <form action={async (fd) => { "use server"; await addBookingBlock(fd); }} className="grid gap-2 px-4 py-3 sm:grid-cols-[1fr_1fr_1.5fr_auto]">
+          <Field label="From"><input name="start" type="date" min={today} required /></Field>
+          <Field label="To"><input name="end" type="date" min={today} /></Field>
+          <Field label="Note"><input name="note" placeholder="Vacation" /></Field>
+          <button className="btn-primary self-end">Block</button>
+        </form>
+      </section>
+      <EditCard
+        title="Booking request messages"
+        hint={`Placeholders: ${PLACEHOLDERS}`}
+        action={savePrefs}
+        view={<>
+          <Msg label="Request received" body={t.msgRequested} />
+          <Msg label="Declined" body={t.msgDeclined} />
+        </>}
+        form={<>
+          <Template name="msgRequested" label="Request received" value={t.msgRequested} />
+          <Template name="msgDeclined" label="Declined" value={t.msgDeclined} />
         </>}
       />
     </>

@@ -1,6 +1,7 @@
 export const PREF_SECTIONS = [
   { key: "branding", title: "Branding", icon: "palette", desc: "Business name, contact info, colors & logo shown inside the app and on customer pages." },
-  { key: "calendar", title: "Calendar", icon: "calendar", desc: "Customize your internal calendar and your online booking hours." },
+  { key: "calendar", title: "Calendar", icon: "calendar", desc: "Customize your internal calendar." },
+  { key: "booking", title: "Online Booking", icon: "globe", desc: "Booking page, website embed, hours, blocked dates and booking requests." },
   { key: "job", title: "Job", icon: "jobs", desc: "Reminder messages, message templates, saved fees/discounts and the equipment checklist." },
   { key: "appointment", title: "Appointment Page", icon: "calendar", desc: "The page customers get in the Job Scheduled and Job Reminder texts: wording, what it shows and the Confirm button." },
   { key: "notifications", title: "Notifications", icon: "bell", desc: "Push alerts on your phone and automatic texts to customers." },

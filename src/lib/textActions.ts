@@ -10,7 +10,7 @@ import { sendText } from "./sms";
 
 const KIND: Partial<Record<TemplateKey, string>> = {
   onMyWay: "onMyWay", reminder: "reminder", invoice: "invoice", msgScheduled: "scheduled",
-  msgCompleted: "completed", msgReview: "review", msgCanceled: "canceled", msgReady: "ready",
+  msgCompleted: "completed", msgReview: "review", msgCanceled: "canceled", msgReady: "ready", msgRequested: "requested", msgDeclined: "declined",
 };
 
 /** Send one of the job's template texts from the business number (the Send buttons on a job). */
