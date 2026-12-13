@@ -5,15 +5,16 @@ import { uploadPhotos } from "@/lib/photos";
 import { shrinkImage } from "@/lib/shrinkImage";
 import { Icon } from "./Icon";
 
-/** Add photos to a job. With inspectionId the photos belong to that inspection (its kind is used). */
-export function PhotoUploader({ jobId, dark = false, inspectionId, label = "Add photos" }: { jobId: string; dark?: boolean; inspectionId?: string; label?: string }) {
+/** Add photos to a job. With inspectionId the photos belong to that inspection (its kind is used); with kind the picker is hidden. */
+export function PhotoUploader({ jobId, dark = false, inspectionId, kind: fixedKind, label = "Add photos", className }: { jobId: string; dark?: boolean; inspectionId?: string; kind?: string; label?: string; className?: string }) {
   const input = useRef<HTMLInputElement>(null);
   const router = useRouter();
-  const [kind, setKind] = useState("before");
+  const [picked, setKind] = useState("before");
+  const kind = fixedKind ?? picked;
   const [busy, setBusy] = useState<string | null>(null);
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {!inspectionId && (
+      {!inspectionId && !fixedKind && (
         <select value={kind} onChange={(e) => setKind(e.target.value)} className={dark ? "rounded-lg border border-white/15 bg-transparent px-3 py-2 text-sm" : "input w-auto"}>
           <option value="before">Before</option>
           <option value="after">After</option>
@@ -21,7 +22,7 @@ export function PhotoUploader({ jobId, dark = false, inspectionId, label = "Add 
           <option value="other">Other</option>
         </select>
       )}
-      <button type="button" disabled={Boolean(busy)} onClick={() => input.current?.click()} className={dark ? "flex items-center gap-2 rounded-lg bg-gold px-4 py-2 text-sm font-semibold text-ink" : "btn-primary"}>
+      <button type="button" disabled={Boolean(busy)} onClick={() => input.current?.click()} className={className ?? (dark ? "flex items-center gap-2 rounded-lg bg-gold px-4 py-2 text-sm font-semibold text-ink" : "btn-primary")}>
         <Icon name="camera" className="h-4 w-4" /> {busy ?? label}
       </button>
       <input
