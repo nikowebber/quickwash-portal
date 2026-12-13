@@ -2,11 +2,12 @@
 import { useState } from "react";
 
 /** Urable's amount choice: "Amount due" or "Custom amount". Submits as `amount` (dollars). */
-export function AmountPicker({ due, name = "amount", onChange }: { due: number; name?: string; onChange?: (cents: number) => void }) {
+export function AmountPicker({ due, name = "amount", onChange, showTip }: { due: number; name?: string; onChange?: (cents: number) => void; showTip?: boolean }) {
   const dueStr = (due / 100).toFixed(2);
   const [mode, setMode] = useState<"due" | "custom">(due > 0 ? "due" : "custom");
   const [custom, setCustom] = useState("");
   const value = mode === "due" ? dueStr : custom;
+  const tip = Math.max(0, (Math.round(parseFloat(value.replace(/[$,]/g, "")) * 100) || 0) - due);
   const report = (v: string) => onChange?.(Math.round(parseFloat(v.replace(/[$,]/g, "")) * 100) || 0);
   return (
     <fieldset className="sm:col-span-2">
@@ -28,6 +29,7 @@ export function AmountPicker({ due, name = "amount", onChange }: { due: number; 
           />
         </label>
       </div>
+      {showTip && tip > 0 && <p className="mt-1 text-right text-sm text-slate-500">${(tip / 100).toFixed(2)} tip</p>}
     </fieldset>
   );
 }

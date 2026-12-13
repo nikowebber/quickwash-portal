@@ -172,9 +172,8 @@ export async function PaymentsTab({ job, t, add, filter = "all", err, ok, invoic
               <input type="hidden" name="jobId" value={job.id} />
               <input type="hidden" name="method" value={manual.value} />
               <h3 className="font-semibold sm:col-span-2">{manual.label}</h3>
-              <AmountPicker due={t.due} />
-              <label className="label">Title<input name="title" placeholder="Payment" className="input mt-1 normal-case" /></label>
-              <label className="label">Tip<input name="tip" inputMode="decimal" placeholder="0.00" className="input mt-1" /></label>
+              <AmountPicker due={t.due} showTip />
+              <label className="label sm:col-span-2">Title<input name="title" placeholder="Payment" className="input mt-1 normal-case" /></label>
               <label className="label sm:col-span-2">Comment<textarea name="note" rows={2} className="input mt-1 normal-case" /></label>
               <button className="btn-primary sm:col-span-2">Add {manual.label.toLowerCase()} payment</button>
             </form>
