@@ -13,6 +13,7 @@ import { emailLive } from "@/lib/email";
 import { sendAccessLink } from "@/lib/loginLinks";
 import { onJobCreated, onScheduleChanged, onStatusChanged } from "@/lib/notify";
 import { applyDefaultRates } from "@/lib/payouts";
+import { jobTotals } from "@/lib/jobs";
 import { deletePhotos } from "@/lib/photoStore";
 import { checklistLeft, checklistRows, parseChecklist, postedChecklist } from "@/lib/checklist";
 
@@ -470,8 +471,15 @@ export async function savePayoutSettings(fd: FormData) {
 export async function addPayment(fd: FormData) {
   await requireOwner();
   const jobId = String(fd.get("jobId"));
+  const job = await db.job.findUniqueOrThrow({
+    where: { id: jobId },
+    select: { discount: true, taxRate: true, adjustments: true, customer: { select: { taxExempt: true } }, lineItems: { select: { qty: true, unitPrice: true } }, payments: { select: { status: true, amount: true, refunded: true, tip: true } } },
+  });
+  // Anything over the amount due is recorded as tip.
+  const entered = toCents(fd.get("amount"));
+  const amount = Math.min(entered, jobTotals(job).due);
   await db.payment.create({
-    data: { jobId, amount: toCents(fd.get("amount")), tip: toCents(fd.get("tip")), method: String(fd.get("method") ?? "cash"), title: str(fd, "title"), note: str(fd, "note") },
+    data: { jobId, amount, tip: entered - amount, method: String(fd.get("method") ?? "cash"), title: str(fd, "title"), note: str(fd, "note") },
   });
   revalidatePath("/admin", "layout");
 }
