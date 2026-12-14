@@ -44,7 +44,7 @@ export const dynamic = "force-dynamic";
 export default async function JobPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; add?: string; pf?: string; sqerr?: string; sqok?: string; adjerr?: string; ckerr?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
-  const tab = sp.tab === "photos" ? "inspections" : sp.tab ?? "overview";
+  const tab = sp.tab === "photos" ? "inspections" : !sp.tab || sp.tab === "notes" ? "overview" : sp.tab;
   const [me, job, services, workers, settings, presets, taxRates, h, sentTexts] = await Promise.all([getSession(), db.job.findUnique({
     where: { id },
     include: {
@@ -87,7 +87,6 @@ export default async function JobPage({ params, searchParams }: { params: Promis
     { key: "payments", label: "Payments", href: `${base}?tab=payments`, count: job.payments.length },
     { key: "checklist", label: "Checklist", href: `${base}?tab=checklist`, count: job.checklist.length ? `${doneCount}/${job.checklist.length}` : undefined, alert: job.checklistRequired && checkLeft > 0 },
     { key: "inspections", label: "Inspections", href: `${base}?tab=inspections`, count: job.inspections.length + loose.length },
-    { key: "notes", label: "Notes", href: `${base}?tab=notes`, count: job.notes.length + (job.customerNotes || job.internalNotes ? 1 : 0) },
   ];
   const groups = [...new Map(job.lineItems.map((l) => [l.vehicleId ?? "none", l.vehicle])).entries()];
   // Urable's job Reminders: each one's Automatic Deployment follows Preferences unless switched for this job.
@@ -360,6 +359,17 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                   </>
                 }
               />
+              {job.notes.length > 0 && (
+                <section className="card">
+                  <h2 className="h-card px-4 pb-2 pt-4">From the crew</h2>
+                  {job.notes.map((n) => (
+                    <div key={n.id} className="border-t border-slate-100 px-4 py-3 text-[15px]">
+                      <div className="text-xs text-muted">{n.author?.name ?? "Team"} · {fmtDate(n.createdAt, "M/d h:mm a")}</div>
+                      {n.body}
+                    </div>
+                  ))}
+                </section>
+              )}
             </div>
           </div>
         </div>
@@ -423,28 +433,6 @@ export default async function JobPage({ params, searchParams }: { params: Promis
             <section className="card p-4">
               <h2 className="h-card mb-3">Other photos</h2>
               <PhotoGrid photos={loose.filter((p) => p.kind !== "before" && p.kind !== "after")} />
-            </section>
-          )}
-        </div>
-      )}
-
-      {tab === "notes" && (
-        <div className="mx-auto max-w-3xl space-y-3">
-          <EditCard
-            title="Notes"
-            action={updateJobNotes}
-            view={<><InfoRow label="From the customer">{job.customerNotes}</InfoRow><InfoRow label="Internal (team only)">{job.internalNotes}</InfoRow></>}
-            form={<><input type="hidden" name="id" value={job.id} /><Field label="From the customer"><textarea name="customerNotes" defaultValue={job.customerNotes ?? ""} rows={3} /></Field><Field label="Internal (team only)"><textarea name="internalNotes" defaultValue={job.internalNotes ?? ""} rows={3} /></Field></>}
-          />
-          {job.notes.length > 0 && (
-            <section className="card">
-              <h2 className="h-card px-4 pb-2 pt-4">From the crew</h2>
-              {job.notes.map((n) => (
-                <div key={n.id} className="border-t border-slate-100 px-4 py-3 text-[15px]">
-                  <div className="text-xs text-muted">{n.author?.name ?? "Team"} · {fmtDate(n.createdAt, "M/d h:mm a")}</div>
-                  {n.body}
-                </div>
-              ))}
             </section>
           )}
         </div>
