@@ -44,7 +44,7 @@ export const dynamic = "force-dynamic";
 export default async function JobPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; add?: string; pf?: string; sqerr?: string; sqok?: string; adjerr?: string; ckerr?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
-  const tab = sp.tab ?? "overview";
+  const tab = sp.tab === "photos" ? "inspections" : !sp.tab || sp.tab === "notes" ? "overview" : sp.tab;
   const [me, job, services, workers, settings, presets, taxRates, h, sentTexts] = await Promise.all([getSession(), db.job.findUnique({
     where: { id },
     include: {
@@ -54,7 +54,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
       assignments: { include: { user: true } },
       checklist: checklistInclude,
       notes: { include: { author: true }, orderBy: { createdAt: "desc" } },
-      photos: { select: { id: true, kind: true, uploadedBy: true, createdAt: true }, orderBy: { createdAt: "asc" } },
+      photos: { select: { id: true, kind: true, uploadedBy: true, createdAt: true, inspectionId: true }, orderBy: { createdAt: "asc" } },
       adjustments: true,
       inspections: inspectionSummarySelect,
     },
@@ -81,13 +81,12 @@ export default async function JobPage({ params, searchParams }: { params: Promis
   const live = textsLive() && Boolean(c.phone) && c.smsConsent;
   const lastSent = (kind: string) => sentTexts.find((m) => m.kind === kind && m.status !== "failed");
   const base = `/admin/jobs/${job.id}`;
+  const loose = job.photos.filter((p) => !p.inspectionId); // photos added outside an inspection
   const sections = [
     { key: "overview", label: "Overview", href: base },
     { key: "payments", label: "Payments", href: `${base}?tab=payments`, count: job.payments.length },
     { key: "checklist", label: "Checklist", href: `${base}?tab=checklist`, count: job.checklist.length ? `${doneCount}/${job.checklist.length}` : undefined, alert: job.checklistRequired && checkLeft > 0 },
-    { key: "inspections", label: "Inspections", href: `${base}?tab=inspections`, count: job.inspections.length },
-    { key: "photos", label: "Photos", href: `${base}?tab=photos`, count: job.photos.length },
-    { key: "notes", label: "Notes", href: `${base}?tab=notes`, count: job.notes.length + (job.customerNotes || job.internalNotes ? 1 : 0) },
+    { key: "inspections", label: "Inspections", href: `${base}?tab=inspections`, count: job.inspections.length + loose.length },
   ];
   const groups = [...new Map(job.lineItems.map((l) => [l.vehicleId ?? "none", l.vehicle])).entries()];
   // Urable's job Reminders: each one's Automatic Deployment follows Preferences unless switched for this job.
@@ -360,6 +359,17 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                   </>
                 }
               />
+              {job.notes.length > 0 && (
+                <section className="card">
+                  <h2 className="h-card px-4 pb-2 pt-4">From the crew</h2>
+                  {job.notes.map((n) => (
+                    <div key={n.id} className="border-t border-slate-100 px-4 py-3 text-[15px]">
+                      <div className="text-xs text-muted">{n.author?.name ?? "Team"} · {fmtDate(n.createdAt, "M/d h:mm a")}</div>
+                      {n.body}
+                    </div>
+                  ))}
+                </section>
+              )}
             </div>
           </div>
         </div>
@@ -399,70 +409,30 @@ export default async function JobPage({ params, searchParams }: { params: Promis
 
       {tab === "inspections" && (
         <div className="mx-auto max-w-5xl space-y-3">
-          <p className="px-1 text-sm text-muted">Walk around the car before you start and again when you&apos;re done: photos, damage marked on the car and the customer&apos;s signature. Your crew can do them from the crew app.</p>
           <div className="grid gap-3 md:grid-cols-2">
             {(["before", "after"] as const).map((k) => {
               const list = job.inspections.filter((i) => i.kind === k);
+              const ps = loose.filter((p) => p.kind === k);
               return (
-                <section key={k} className="card p-4">
+                <section key={k} className="card min-w-0 p-4">
                   <div className="mb-3 flex items-center justify-between gap-2">
-                    <h2 className="h-card">{k === "before" ? "Before (check-in)" : "After (check-out)"}</h2>
-                    <form action={startInspection}><input type="hidden" name="jobId" value={job.id} /><input type="hidden" name="kind" value={k} />
-                      <button className={list.length ? "btn-text" : "btn-primary"}><Icon name="plus" className="h-4 w-4" /> {list.length ? "Add another" : `Start ${k} inspection`}</button></form>
+                    <h2 className="h-card">{k === "before" ? "Before" : "After"}</h2>
+                    <PhotoUploader jobId={job.id} kind={k} inspectionId={list.at(-1)?.id} className="btn-text" />
                   </div>
                   <div className="space-y-2">
                     {list.map((i) => <InspectionSummary key={i.id} insp={i} href={`${base}/inspections/${i.id}`} />)}
-                    {!list.length && <p className="py-4 text-center text-sm text-muted">No {k} inspection yet.</p>}
+                    {ps.length > 0 && <PhotoGrid photos={ps} />}
+                    <form action={startInspection}><input type="hidden" name="jobId" value={job.id} /><input type="hidden" name="kind" value={k} />
+                      <button className={list.length ? "btn-ghost w-full" : "btn-primary w-full"}><Icon name="plus" className="h-4 w-4" /> {list.length ? "Add another inspection" : `Start ${k} inspection`}</button></form>
                   </div>
                 </section>
               );
             })}
           </div>
-        </div>
-      )}
-
-      {tab === "photos" && (
-        <div className="mx-auto max-w-5xl space-y-3">
-          <section className="card p-4"><PhotoUploader jobId={job.id} /></section>
-          {(["before", "after", "damage", "other"] as const).map((k) => {
-            const ps = job.photos.filter((p) => p.kind === k);
-            if (!ps.length) return null;
-            return (
-              <section key={k} className="card p-4">
-                <h2 className="h-card mb-3 capitalize">{k}</h2>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
-                  {ps.map((p) => (
-                    <div key={p.id} className="group relative">
-                      <a href={`/api/photos/${p.id}`} target="_blank"><img src={`/api/photos/${p.id}`} alt={`${k} photo`} className="aspect-square w-full rounded object-cover" loading="lazy" /></a>
-                      <form action={deletePhoto} className="absolute right-1 top-1 sm:opacity-0 sm:group-hover:opacity-100"><input type="hidden" name="id" value={p.id} /><ConfirmButton message="Delete this photo?" className="rounded bg-white/90 p-1 text-rose-600"><Icon name="trash" className="h-4 w-4" /></ConfirmButton></form>
-                      <div className="mt-0.5 text-[11px] text-muted">{p.uploadedBy} · {fmtDate(p.createdAt, "M/d h:mm a")}</div>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            );
-          })}
-          {!job.photos.length && <p className="py-8 text-center text-sm text-muted">No photos yet. Your crew can add them from the crew app too.</p>}
-        </div>
-      )}
-
-      {tab === "notes" && (
-        <div className="mx-auto max-w-3xl space-y-3">
-          <EditCard
-            title="Notes"
-            action={updateJobNotes}
-            view={<><InfoRow label="From the customer">{job.customerNotes}</InfoRow><InfoRow label="Internal (team only)">{job.internalNotes}</InfoRow></>}
-            form={<><input type="hidden" name="id" value={job.id} /><Field label="From the customer"><textarea name="customerNotes" defaultValue={job.customerNotes ?? ""} rows={3} /></Field><Field label="Internal (team only)"><textarea name="internalNotes" defaultValue={job.internalNotes ?? ""} rows={3} /></Field></>}
-          />
-          {job.notes.length > 0 && (
-            <section className="card">
-              <h2 className="h-card px-4 pb-2 pt-4">From the crew</h2>
-              {job.notes.map((n) => (
-                <div key={n.id} className="border-t border-slate-100 px-4 py-3 text-[15px]">
-                  <div className="text-xs text-muted">{n.author?.name ?? "Team"} · {fmtDate(n.createdAt, "M/d h:mm a")}</div>
-                  {n.body}
-                </div>
-              ))}
+          {loose.some((p) => p.kind !== "before" && p.kind !== "after") && (
+            <section className="card p-4">
+              <h2 className="h-card mb-3">Other photos</h2>
+              <PhotoGrid photos={loose.filter((p) => p.kind !== "before" && p.kind !== "after")} />
             </section>
           )}
         </div>
@@ -477,6 +447,19 @@ function Row({ label, value, bold, green }: { label: string; value: string; bold
   return (
     <div className={`flex justify-between tabular-nums ${bold ? "font-bold text-[#09090b]" : ""} ${label === "Total" ? "border-t border-[var(--line-strong)] pt-1.5 text-[17px]" : ""}`}>
       <span className={bold ? "" : "text-[#71717a]"}>{label}</span><span className={green ? "text-ok" : bold ? "" : "text-[#09090b]"}>{value}</span>
+    </div>
+  );
+}
+
+function PhotoGrid({ photos }: { photos: { id: string; kind: string; uploadedBy: string | null; createdAt: Date }[] }) {
+  return (
+    <div className="grid grid-cols-5 gap-1.5">
+      {photos.map((p) => (
+        <div key={p.id} className="group relative">
+          <a href={`/api/photos/${p.id}`} target="_blank"><img src={`/api/photos/${p.id}`} alt={`${p.kind} photo`} title={`${p.uploadedBy ?? ""} · ${fmtDate(p.createdAt, "M/d h:mm a")}`} className="aspect-square w-full rounded object-cover" loading="lazy" /></a>
+          <form action={deletePhoto} className="absolute right-0.5 top-0.5 sm:opacity-0 sm:group-hover:opacity-100"><input type="hidden" name="id" value={p.id} /><ConfirmButton message="Delete this photo?" className="rounded bg-white/90 p-0.5 text-rose-600"><Icon name="trash" className="h-3.5 w-3.5" /></ConfirmButton></form>
+        </div>
+      ))}
     </div>
   );
 }

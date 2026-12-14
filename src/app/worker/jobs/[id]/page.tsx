@@ -34,7 +34,7 @@ export default async function WorkerJob({ params, searchParams }: { params: Prom
       assignments: { include: { user: true } },
       checklist: checklistInclude,
       notes: { include: { author: true }, orderBy: { createdAt: "desc" } },
-      photos: { select: { id: true, kind: true }, orderBy: { createdAt: "asc" } },
+      photos: { select: { id: true, kind: true, inspectionId: true }, orderBy: { createdAt: "asc" } },
       inspections: inspectionSummarySelect,
     },
   });
@@ -49,6 +49,8 @@ export default async function WorkerJob({ params, searchParams }: { params: Prom
   const blocked = job.checklistRequired && left > 0;
   const me = s.name.split(" ")[0] || "You";
   const omwText = fill(templates(settings).onMyWay, { businessName: settings.businessName, customerName: c.name, scheduledAt: job.scheduledAt });
+  const loose = job.photos.filter((p) => !p.inspectionId); // photos added outside an inspection
+  const other = loose.filter((p) => p.kind !== "before" && p.kind !== "after");
   const vehicles = [...new Map(job.lineItems.filter((l) => l.vehicle).map((l) => [l.vehicle!.id, l.vehicle!])).values()];
 
   return (
@@ -107,20 +109,34 @@ export default async function WorkerJob({ params, searchParams }: { params: Prom
 
       <section className="rounded-lg border border-[#eaeaea] bg-white p-4">
         <div className="text-xs font-medium text-muted">Inspections</div>
-        <div className="mt-2 space-y-2">
-          {job.inspections.map((i) => <InspectionSummary key={i.id} insp={i} href={`/worker/jobs/${job.id}/inspections/${i.id}`} />)}
-        </div>
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          {(["before", "after"] as const).map((k) => (
-            <form key={k} action={startInspection}>
-              <input type="hidden" name="jobId" value={job.id} />
-              <input type="hidden" name="kind" value={k} />
-              <button className={`w-full rounded-lg py-3 text-sm font-medium ${(k === "before" ? !job.inspections.some((i) => i.kind === "before") : job.status === "IN_PROGRESS" && !job.inspections.some((i) => i.kind === "after")) ? "bg-ink text-white" : "border border-[#eaeaea] bg-white"}`}>
-                + {k === "before" ? "Before" : "After"} inspection
-              </button>
-            </form>
-          ))}
-        </div>
+        {(["before", "after"] as const).map((k) => {
+          const list = job.inspections.filter((i) => i.kind === k);
+          const ps = loose.filter((p) => p.kind === k);
+          const next = k === "before" ? !list.length : job.status === "IN_PROGRESS" && !list.length;
+          return (
+            <div key={k} className="mt-3">
+              <div className="mb-2 text-sm font-semibold">{k === "before" ? "Before" : "After"}</div>
+              <div className="space-y-2">
+                {list.map((i) => <InspectionSummary key={i.id} insp={i} href={`/worker/jobs/${job.id}/inspections/${i.id}`} />)}
+                {ps.length > 0 && <PhotoGrid photos={ps} />}
+              </div>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <form action={startInspection}>
+                  <input type="hidden" name="jobId" value={job.id} />
+                  <input type="hidden" name="kind" value={k} />
+                  <button className={`w-full rounded-lg py-3 text-sm font-medium ${next ? "bg-ink text-white" : "border border-[#eaeaea] bg-white"}`}>+ Inspection</button>
+                </form>
+                <PhotoUploader jobId={job.id} kind={k} inspectionId={list.at(-1)?.id} className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#eaeaea] bg-white py-3 text-sm font-medium" />
+              </div>
+            </div>
+          );
+        })}
+        {other.length > 0 && (
+          <div className="mt-3">
+            <div className="mb-2 text-sm font-semibold">Other photos</div>
+            <PhotoGrid photos={other} />
+          </div>
+        )}
       </section>
 
       {job.checklist.length > 0 && (
@@ -138,21 +154,6 @@ export default async function WorkerJob({ params, searchParams }: { params: Prom
           </div>
         </section>
       )}
-
-      <section className="rounded-lg border border-[#eaeaea] bg-white p-4">
-        <div className="mb-3 text-xs font-medium text-muted">Photos ({job.photos.length})</div>
-        <PhotoUploader jobId={job.id} />
-        {job.photos.length > 0 && (
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            {job.photos.map((p) => (
-              <a key={p.id} href={`/api/photos/${p.id}`} target="_blank" className="relative">
-                <img src={`/api/photos/${p.id}`} alt={`${p.kind} photo`} className="aspect-square w-full rounded-lg object-cover" loading="lazy" />
-                <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1.5 text-[10px] uppercase text-white">{p.kind}</span>
-              </a>
-            ))}
-          </div>
-        )}
-      </section>
 
       <section className="rounded-lg border border-[#eaeaea] bg-white p-4">
         <div className="text-xs font-medium text-muted">Notes</div>
@@ -182,6 +183,18 @@ export default async function WorkerJob({ params, searchParams }: { params: Prom
           )}
         </form>
       )}
+    </div>
+  );
+}
+
+function PhotoGrid({ photos }: { photos: { id: string; kind: string }[] }) {
+  return (
+    <div className="grid grid-cols-5 gap-1.5">
+      {photos.map((p) => (
+        <a key={p.id} href={`/api/photos/${p.id}`} target="_blank">
+          <img src={`/api/photos/${p.id}`} alt={`${p.kind} photo`} className="aspect-square w-full rounded object-cover" loading="lazy" />
+        </a>
+      ))}
     </div>
   );
 }
