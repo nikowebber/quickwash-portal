@@ -911,3 +911,42 @@ export async function answerBooking(fd: FormData) {
   if (count) after(() => (approve ? onBookingApproved(id) : onBookingDeclined(id)));
   revalidatePath("/admin", "layout");
 }
+
+/* ---------- calendar: events and open/closed times ---------- */
+
+const KINDS = ["EVENT", "OPEN", "CLOSED"] as const;
+const hhmm = (v: FormDataEntryValue | null) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(v ?? "")); return m ? Number(m[1]) * 60 + Number(m[2]) : NaN; };
+
+/** Add or change an event / open time / closed time from the calendar. New ones can repeat weekly. */
+export async function saveCalendarBlock(fd: FormData): Promise<{ error?: string }> {
+  await requireOwner();
+  const id = String(fd.get("id") ?? "");
+  const kind = String(fd.get("kind"));
+  if (!KINDS.includes(kind as (typeof KINDS)[number])) return { error: "Pick a type." };
+  const date = String(fd.get("date") ?? "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Pick a date." };
+  const allDay = fd.get("allDay") === "on";
+  const from = allDay ? 0 : hhmm(fd.get("from")), to = allDay ? 24 * 60 : hhmm(fd.get("to"));
+  if (!Number.isFinite(from) || !Number.isFinite(to)) return { error: "Pick a time." };
+  if (to <= from) return { error: "End must be after start." };
+  const title = String(fd.get("title") ?? "").trim() || null;
+  const note = String(fd.get("note") ?? "").trim() || null;
+  const at = (d: string) => ({ start: fromLocal(d, from), end: fromLocal(d, to) });
+  const data = { kind: kind as (typeof KINDS)[number], title, note, allDay };
+  if (id) {
+    await db.calendarBlock.update({ where: { id }, data: { ...data, ...at(date) } });
+  } else {
+    const weeks = Math.min(52, Math.max(1, Number(fd.get("repeat")) || 1));
+    const base = new Date(date + "T12:00:00Z");
+    const dates = Array.from({ length: weeks }, (_, i) => new Date(base.getTime() + i * 7 * 86400000).toISOString().slice(0, 10));
+    await db.calendarBlock.createMany({ data: dates.map((d) => ({ ...data, ...at(d) })) });
+  }
+  revalidatePath("/admin/calendar");
+  return {};
+}
+
+export async function deleteCalendarBlock(fd: FormData) {
+  await requireOwner();
+  await db.calendarBlock.deleteMany({ where: { id: String(fd.get("id")) } });
+  revalidatePath("/admin/calendar");
+}

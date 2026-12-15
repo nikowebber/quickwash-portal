@@ -549,3 +549,23 @@ model UserAvatar {
   data   Bytes
   mime   String @default("image/jpeg")
 }
+
+enum CalendarBlockKind {
+  EVENT // busy time on the calendar (not a job)
+  OPEN // extra time customers can book online
+  CLOSED // time customers can't book online
+}
+
+/// Added by tapping the calendar. OPEN/CLOSED override the weekly booking hours; EVENT shows on the calendar and is busy for online booking.
+model CalendarBlock {
+  id        String            @id @default(cuid())
+  kind      CalendarBlockKind
+  title     String?
+  start     DateTime
+  end       DateTime
+  allDay    Boolean           @default(false)
+  note      String?
+  createdAt DateTime          @default(now())
+
+  @@index([start])
+}
