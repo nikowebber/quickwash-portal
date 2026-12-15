@@ -12,6 +12,7 @@ import { PushBanner, PushCard } from "@/components/PushSetup";
 import { calendarLinks, calendarToken } from "@/lib/calendarFeed";
 import { siteOrigin } from "@/lib/loginLinks";
 import { CalendarFeedCard } from "@/components/CalendarFeedCard";
+import { AvatarPicker } from "@/components/AvatarPicker";
 
 export const dynamic = "force-dynamic";
 
@@ -34,9 +35,12 @@ export default async function WorkerHome() {
   return (
     <div className="mx-auto max-w-xl px-4 pb-16">
       <header className="flex items-center justify-between py-4">
-        <div>
+        <div className="flex items-center gap-3">
+          <AvatarPicker user={me} size="h-12 w-12 text-lg" compact />
+          <div>
           <div className="text-lg font-semibold tracking-tight">Hi {me.name.split(" ")[0]}</div>
           <div className="text-sm text-muted">{todays.length ? `${todays.length} job${todays.length > 1 ? "s" : ""} today` : "No jobs today"}</div>
+          </div>
         </div>
         <div className="flex items-center gap-3 text-sm">
           {s.role === "OWNER" && <Link href="/admin" className="font-medium text-ink underline underline-offset-4">Admin</Link>}

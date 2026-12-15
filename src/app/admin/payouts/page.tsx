@@ -3,6 +3,7 @@ import { format } from "date-fns";
 import { fmtDate, localDay, money, toLocal } from "@/lib/format";
 import { getSettings } from "@/lib/settings";
 import { PAYOUT_METHODS, allBalances } from "@/lib/payouts";
+import { Avatar } from "@/components/Avatar";
 import { ListPanel } from "@/components/DetailHeader";
 import { EditCard, Field, InfoRow } from "@/components/EditCard";
 import { PayoutRow } from "./[id]/RecordPayoutForm";
@@ -25,7 +26,7 @@ export default async function PayoutsPage() {
         {rows.map((r) => (
           <PayoutRow key={r.user.id} userId={r.user.id} owed={Math.max(0, r.owed)} today={today} methods={PAYOUT_METHODS}>
             <Link href={`/admin/payouts/${r.user.id}`} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white" style={{ background: r.user.color }}>{r.user.name.slice(0, 1)}</span>
+              <Avatar user={r.user} />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[15px] font-semibold">{r.user.name}</div>
                 <div className="text-sm md:hidden">Owed <b className={r.owed > 0 ? "text-ink" : "text-muted"}>{money(r.owed)}</b></div>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { Icon } from "@/components/Icon";
 import { StatusFilter } from "@/components/StatusFilter";
+import { Avatar } from "@/components/Avatar";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
           <div className="flex justify-between border-b border-slate-200/80 bg-slate-50/80 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted"><span>{g.label}</span><span>{g.list.length}</span></div>
           {g.list.map((u) => (
             <Link key={u.id} href={`/admin/team/${u.id}`} className="flex items-center gap-3 border-b border-slate-100 px-4 py-3 last:border-0 hover:bg-slate-50">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-bold text-white" style={{ background: u.color }}>{u.name.slice(0, 1).toUpperCase()}</span>
+              <Avatar user={u} className="h-10 w-10" />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[15px] font-semibold">{u.name}</div>
                 <div className="truncate text-sm text-muted">{[u.phone, u.email].filter(Boolean).join(" | ")}</div>

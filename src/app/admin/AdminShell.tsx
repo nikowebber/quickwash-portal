@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { Badge, Logo } from "@/components/Logo";
+import { Avatar, type AvatarUser } from "@/components/Avatar";
 
 type Item = { href: string; label: string; icon: string; match?: (p: string, status: string | null) => boolean };
 
@@ -60,7 +61,7 @@ function newItems(p: string): Item[] {
   return base;
 }
 
-export function AdminShell({ name, business, logout, banner, children }: { name: string; business: string; logout: () => Promise<void>; banner?: React.ReactNode; children: React.ReactNode }) {
+export function AdminShell({ me, business, logout, banner, children }: { me: AvatarUser; business: string; logout: () => Promise<void>; banner?: React.ReactNode; children: React.ReactNode }) {
   const path = usePathname();
   const status = useSearchParams().get("status");
   const router = useRouter();
@@ -70,7 +71,7 @@ export function AdminShell({ name, business, logout, banner, children }: { name:
 
   const inDetail = (/^\/admin\/(jobs|customers|services|team)\/[^/]+$/.test(path) && !path.endsWith("/new")) || /^\/admin\/preferences\/.+/.test(path);
   const adds = newItems(path);
-  const initial = name.trim().slice(0, 1).toUpperCase() || "?";
+  const name = me.name;
 
   const search = (
     <form onSubmit={(e) => { e.preventDefault(); const q = new FormData(e.currentTarget).get("q"); router.push(`/admin/search?q=${encodeURIComponent(String(q ?? ""))}`); }} className="relative w-full max-w-md">
@@ -106,7 +107,7 @@ export function AdminShell({ name, business, logout, banner, children }: { name:
         </nav>
         <div className="pb-safe border-t border-[#eaeaea] p-2">
           <div className="flex items-center gap-3 rounded-lg px-2 py-1.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-gold to-sky text-xs font-semibold text-navy">{initial}</div>
+            <Link href={`/admin/team/${me.id}`} aria-label="My profile"><Avatar user={me} className="h-8 w-8 text-xs" /></Link>
             <div className="min-w-0 flex-1 leading-tight"><div className="truncate text-sm font-semibold">{name}</div><div className="truncate text-xs text-muted">{business}</div></div>
             <form action={logout}><button className="rounded-md p-2 text-muted hover:bg-black/[0.05] hover:text-ink" aria-label="Log out" title="Log out"><Icon name="logout" className="h-[18px] w-[18px]" /></button></form>
           </div>
@@ -175,7 +176,7 @@ export function AdminShell({ name, business, logout, banner, children }: { name:
               })}
             </div>
             <div className="mt-3 flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-gold to-sky text-sm font-semibold text-navy">{initial}</div>
+              <Link href={`/admin/team/${me.id}`} aria-label="My profile"><Avatar user={me} /></Link>
               <div className="min-w-0 flex-1 leading-tight"><div className="truncate text-sm font-semibold">{name}</div><div className="truncate text-xs text-muted">{business}</div></div>
               <a href="/book" target="_blank" className="btn-text px-2 py-1">Booking page</a>
               <form action={logout}><button className="btn-text px-2 py-1 text-rose-600">Log out</button></form>

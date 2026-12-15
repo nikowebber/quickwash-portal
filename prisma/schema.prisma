@@ -39,6 +39,9 @@ model User {
   active       Boolean  @default(true)
   payRate      Int      @default(0) // default commission: percent of the job total (before tax, after discounts)
   color        String   @default("#6EC1E4")
+  // When their profile picture last changed (null = none; the picture itself is in UserAvatar)
+  avatarAt     DateTime?
+  avatar       UserAvatar?
   hourlyRate   Int      @default(0) // cents per hour
   staffNotes   String?
   createdAt    DateTime @default(now())
@@ -537,6 +540,14 @@ model BookingBlock {
   end       String // YYYY-MM-DD
   note      String?
   createdAt DateTime @default(now())
+}
+
+/// Profile picture (a small square JPEG), kept apart from User so user queries stay light.
+model UserAvatar {
+  userId String @id
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  data   Bytes
+  mime   String @default("image/jpeg")
 }
 
 enum CalendarBlockKind {

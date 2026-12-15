@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
 import { fromLocal, localDay, money, toLocal } from "@/lib/format";
 import { jobInclude, jobTotals } from "@/lib/jobs";
+import { Avatar } from "@/components/Avatar";
 import { Icon } from "@/components/Icon";
 import { StatusChip } from "@/components/StatusChip";
 import { jobTitle } from "@/components/JobCard";
@@ -74,7 +75,7 @@ function JobBlock({ j, big, showDue }: { j: CalJob; big: boolean; showDue: boole
       <div className="mt-0.5 truncate">{j.customer.name}</div>
       {showDue && <div><b>{money(jobTotals(j).due)}</b> due</div>}
       <div className="mt-1 flex flex-wrap items-center gap-1">
-        {j.assignments.map((a) => <span key={a.userId} title={a.user.name} className={`flex ${av} items-center justify-center rounded-full font-bold text-white ring-1 ring-white/70`} style={{ background: a.user.color }}>{a.user.name.slice(0, 1)}</span>)}
+        {j.assignments.map((a) => <Avatar key={a.userId} user={a.user} className={`${av} ring-1 ring-white/70`} />)}
         <Icon name="userplus" className={big ? "h-6 w-6" : "h-4 w-4"} />
       </div>
       <div className="mt-1">{j.allDay ? "All day" : `${hm(t)} - ${hm(end)}`}</div>
