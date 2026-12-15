@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { fmtDate, money } from "@/lib/format";
 import { defaultRate, jobSplit } from "@/lib/payouts";
+import { Avatar } from "@/components/Avatar";
 import { EditCard, Field } from "@/components/EditCard";
 import { saveJobPayouts } from "../../actions";
 
 type Person = { id: string; name: string; color: string; payRate: number };
-type Job = Omit<Parameters<typeof jobSplit>[0], "assignments"> & { id: string; assignments: { userId: string; rate: number; rateCustom: boolean; user: { name: string; color: string; payRate: number } }[] };
+type Job = Omit<Parameters<typeof jobSplit>[0], "assignments"> & { id: string; assignments: { userId: string; rate: number; rateCustom: boolean; user: { name: string; color: string; payRate: number; avatarAt?: Date | null } }[] };
 
 /** Crew & payouts: who is on the job and what each of them gets, plus Quickwash's cut and the tip split. */
 export function CrewPayoutsCard({ job, workers }: { job: Job; workers: Person[] }) {
@@ -33,7 +34,7 @@ export function CrewPayoutsCard({ job, workers }: { job: Job; workers: Person[] 
           </div>
           {s.shares.map((r) => (
             <div key={r.userId} className="flex items-center gap-3 border-b border-slate-100 py-2.5 last:border-0">
-              <span className="flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold text-white" style={{ background: r.color }}>{r.name.slice(0, 1)}</span>
+              <Avatar user={{ id: r.userId, name: r.name, color: r.color, avatarAt: job.assignments.find((a) => a.userId === r.userId)?.user.avatarAt }} />
               <div className="min-w-0 flex-1">
                 <Link href={`/admin/payouts/${r.userId}`} className="text-[15px] hover:underline">{r.name}</Link>
                 <div className="text-sm text-muted">{r.rate}% · {money(r.commission)}{r.tip > 0 ? ` + ${money(r.tip)} tip` : ""}</div>

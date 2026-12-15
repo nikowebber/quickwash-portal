@@ -4,6 +4,7 @@ import { money } from "@/lib/format";
 import { DetailHeader } from "@/components/DetailHeader";
 import { EditCard, Field, FlagRow, InfoRow, Toggle } from "@/components/EditCard";
 import { LoginAccessCard } from "@/components/LoginAccessCard";
+import { AvatarPicker } from "@/components/AvatarPicker";
 import { emailLive } from "@/lib/email";
 import { formatDistanceToNow } from "date-fns";
 import { saveEmployee, setEmployeePassword } from "../../actions";
@@ -21,6 +22,7 @@ export default async function EmployeePage({ params, searchParams }: { params: P
     <div>
       <DetailHeader title={u?.name ?? "New Employee"} back="/admin/team" />
       <div className="mx-auto max-w-3xl space-y-3">
+        {u && <div className="card p-4"><AvatarPicker user={u} /></div>}
         <EditCard
           title="Employee Info"
           action={saveEmployee}
