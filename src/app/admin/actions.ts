@@ -14,6 +14,7 @@ import { sendAccessLink } from "@/lib/loginLinks";
 import { onBookingApproved, onBookingDeclined, onJobCreated, onScheduleChanged, onStatusChanged } from "@/lib/notify";
 import { applyDefaultRates } from "@/lib/payouts";
 import { jobTotals } from "@/lib/jobs";
+import { allowedWith, dropLocked } from "@/lib/addons";
 import { deletePhotos } from "@/lib/photoStore";
 import { checklistLeft, checklistRows, parseChecklist, postedChecklist } from "@/lib/checklist";
 
@@ -139,7 +140,8 @@ export async function createJob(fd: FormData) {
   let posted: PostedItem[] = [];
   try { posted = JSON.parse(String(fd.get("items") ?? "[]")); } catch { posted = []; }
   if (!posted.length) posted = fd.getAll("serviceId").map((id) => ({ serviceId: String(id) }));
-  const catalog = await db.service.findMany({ where: { id: { in: posted.map((p) => p.serviceId).filter((x): x is string => Boolean(x)) } } });
+  const catalog = dropLocked(await db.service.findMany({ where: { id: { in: posted.map((p) => p.serviceId).filter((x): x is string => Boolean(x)) } } }));
+  posted = posted.filter((p) => !p.serviceId || catalog.some((s) => s.id === p.serviceId));
   const services = catalog;
   const lineItems = posted.map((p, i) => {
     const s = catalog.find((x) => x.id === p.serviceId);
@@ -354,6 +356,13 @@ export async function addLineItem(fd: FormData) {
   const count = await db.lineItem.count({ where: { jobId } });
   if (serviceId) {
     const s = await db.service.findUniqueOrThrow({ where: { id: serviceId } });
+    if (s.requiresIds.length) {
+      const onJob = await db.lineItem.findMany({ where: { jobId, serviceId: { not: null }, ...(vehicleId ? { vehicleId } : {}) }, select: { serviceId: true } });
+      if (!allowedWith(s, onJob.map((l) => l.serviceId!))) {
+        const mains = await db.service.findMany({ where: { id: { in: s.requiresIds } }, select: { name: true } });
+        redirect(`/admin/jobs/${jobId}?lierr=${encodeURIComponent(`${s.name} only goes with ${mains.map((m) => m.name).join(" or ")}.`)}`);
+      }
+    }
     const v = vehicleId ? await db.vehicle.findUnique({ where: { id: vehicleId } }) : null;
     const large = v?.size === "LARGE";
     await db.lineItem.create({
@@ -536,6 +545,8 @@ export async function saveServiceInfo(fd: FormData) {
     commissionRate: Math.max(0, Math.min(100, Number(fd.get("commissionRate")) || 0)),
     jobType: fd.get("jobType") === "shop" ? "shop" : "field",
     isPackage: fd.get("isPackage") === "on",
+    // A main package can't itself be locked to another one.
+    requiresIds: fd.get("isPackage") === "on" ? [] : fd.getAll("requiresIds").map(String).filter((x) => x && x !== id),
     bookable: fd.get("bookable") === "on",
     showPhoto: fd.get("showPhoto") === "on",
     active: fd.get("active") === "on",

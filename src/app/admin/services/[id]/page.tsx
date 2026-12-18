@@ -13,9 +13,10 @@ export default async function ServicePage({ params, searchParams }: { params: Pr
   const { id } = await params;
   const { cat } = await searchParams;
   const isNew = id === "new";
-  const [s, cats] = await Promise.all([
+  const [s, cats, mains] = await Promise.all([
     isNew ? null : db.service.findUnique({ where: { id }, include: { category: true } }),
     db.serviceCategory.findMany({ orderBy: [{ sort: "asc" }, { name: "asc" }] }),
+    db.service.findMany({ where: { isPackage: true, NOT: { id } }, select: { id: true, name: true, active: true }, orderBy: [{ category: { sort: "asc" } }, { sort: "asc" }] }),
   ]);
   if (!isNew && !s) notFound();
   const hasPhoto = s ? Boolean(await db.service.count({ where: { id: s.id, photo: { not: null } } })) : false;
@@ -36,6 +37,16 @@ export default async function ServicePage({ params, searchParams }: { params: Pr
       </div>
       <Field label="Job type"><select name="jobType" defaultValue={s?.jobType ?? "field"}><option value="field">In field (mobile)</option><option value="shop">In shop</option></select></Field>
       <Toggle name="isPackage" label="Main package" hint="Packages show first on the booking page" defaultChecked={s?.isPackage} />
+      {mains.length > 0 && (
+        <div className="py-1.5">
+          <div className="text-[15px]">Only with</div>
+          <div className="mt-1 space-y-1">
+            {mains.filter((m) => m.active || s?.requiresIds.includes(m.id)).map((m) => (
+              <label key={m.id} className="flex cursor-pointer items-center gap-2 text-[15px]"><input type="checkbox" name="requiresIds" value={m.id} defaultChecked={s?.requiresIds.includes(m.id)} /> {m.name}</label>
+            ))}
+          </div>
+        </div>
+      )}
       <Toggle name="bookable" label="Online booking" hint="Customers can pick it on your booking page" defaultChecked={s?.bookable ?? true} />
       <Toggle name="showPhoto" label="Display the photo within the line item" defaultChecked={s?.showPhoto} />
       <Toggle name="active" label="Active" hint="Turn off to hide it everywhere" defaultChecked={s?.active ?? true} />
@@ -92,6 +103,7 @@ export default async function ServicePage({ params, searchParams }: { params: Pr
               <InfoRow label="Job type">{s.jobType === "shop" ? "In shop" : "In field"}</InfoRow>
               <InfoRow label="Commission rate">{s.commissionRate ? `${s.commissionRate}%` : ""}</InfoRow>
               <FlagRow label="Main package" on={s.isPackage} />
+              {!s.isPackage && <InfoRow label="Only with">{mains.filter((m) => s.requiresIds.includes(m.id)).map((m) => m.name).join(", ") || "Any"}</InfoRow>}
               <FlagRow label="Online booking" on={s.bookable} />
               <FlagRow label="Display the photo within the line item" on={s.showPhoto} />
               <FlagRow label="Active" on={s.active} />

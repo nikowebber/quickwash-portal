@@ -5,13 +5,14 @@ import { onNewBooking } from "@/lib/notify";
 import { getSettings } from "@/lib/settings";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { dropLocked } from "@/lib/addons";
 import { fromLocal } from "@/lib/format";
 import { openSlots } from "@/lib/availability";
 import { checkAddress } from "@/lib/address";
 import { appointmentPath, newAppointmentToken } from "@/lib/appointment";
 
 async function durationFor(serviceIds: string[]) {
-  const s = await db.service.findMany({ where: { id: { in: serviceIds }, bookable: true, active: true } });
+  const s = dropLocked(await db.service.findMany({ where: { id: { in: serviceIds }, bookable: true, active: true } }));
   return { services: s, duration: Math.max(60, s.reduce((t, x) => t + x.durationMins, 0)) };
 }
 

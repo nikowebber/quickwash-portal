@@ -18,7 +18,7 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
   ]);
   const flow = st.bookingOn ? (
     <BookingFlow
-      services={services.map((s) => ({ id: s.id, name: s.name, description: s.description, priceStandard: s.priceStandard, priceLarge: s.priceLarge, isPackage: s.isPackage, durationMins: s.durationMins }))}
+      services={services.map((s) => ({ id: s.id, name: s.name, description: s.description, priceStandard: s.priceStandard, priceLarge: s.priceLarge, isPackage: s.isPackage, durationMins: s.durationMins, requiresIds: s.requiresIds }))}
       days={days}
       phone={st.phone}
       business={st.businessName}

@@ -175,6 +175,8 @@ model Service {
   priceLarge    Int? // cents, null = same as standard
   durationMins  Int             @default(0) // slot reserved on calendar
   isPackage     Boolean         @default(false)
+  // "Only with": add-ons/fees that can only go on a job with one of these main services (empty = any job)
+  requiresIds   String[]        @default([])
   bookable      Boolean         @default(true) // shown on public booking page
   active        Boolean         @default(true)
   taxable       Boolean         @default(false)

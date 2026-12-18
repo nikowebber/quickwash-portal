@@ -8,13 +8,14 @@ import { getSlots, submitBooking } from "./actions";
 import { AddressInput } from "@/components/AddressInput";
 import { isStaleDeploy } from "@/lib/staleDeploy";
 import { scrollParentTo } from "./EmbedResize";
+import { allowedWith } from "@/lib/addons";
 
-type Svc = { id: string; name: string; description: string | null; priceStandard: number; priceLarge: number | null; isPackage: boolean; durationMins: number };
+type Svc = { id: string; name: string; description: string | null; priceStandard: number; priceLarge: number | null; isPackage: boolean; durationMins: number; requiresIds: string[] };
 
 export function BookingFlow({ services, days: dayList, phone, business = "Quickwash", embed = false, approval = true }: { services: Svc[]; days: string[]; phone: string; business?: string; embed?: boolean; approval?: boolean }) {
   const packages = services.filter((s) => s.isPackage);
-  const addons = services.filter((s) => !s.isPackage);
   const [pkg, setPkg] = useState<string>("");
+  const addons = services.filter((s) => !s.isPackage && allowedWith(s, [pkg]));
   const [size, setSize] = useState<"STANDARD" | "LARGE">("STANDARD");
   const [extras, setExtras] = useState<string[]>([]);
   const [date, setDate] = useState("");
@@ -87,7 +88,7 @@ export function BookingFlow({ services, days: dayList, phone, business = "Quickw
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
           {packages.map((p) => (
-            <button key={p.id} type="button" onClick={() => setPkg(p.id)} className={`rounded-xl p-4 text-left ring-2 transition ${pkg === p.id ? "bg-navy text-white ring-navy" : "bg-white ring-slate-200 hover:ring-sky"}`}>
+            <button key={p.id} type="button" onClick={() => { setPkg(p.id); setExtras((xs) => xs.filter((x) => { const a = services.find((y) => y.id === x); return a && allowedWith(a, [p.id]); })); }} className={`rounded-xl p-4 text-left ring-2 transition ${pkg === p.id ? "bg-navy text-white ring-navy" : "bg-white ring-slate-200 hover:ring-sky"}`}>
               <div className="font-display font-bold">{p.name}</div>
               <div className={`font-display text-2xl font-extrabold ${pkg === p.id ? "text-gold" : "text-navy"}`}>{money(price(p))}</div>
               <p className={`mt-1 text-xs leading-relaxed ${pkg === p.id ? "text-white/75" : "text-slate-500"}`}>{p.description}</p>
