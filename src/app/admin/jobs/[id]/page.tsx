@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { format } from "date-fns";
 import { db } from "@/lib/db";
+import { allowedWith } from "@/lib/addons";
 import { getSession } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { fmtDate, fmtTime, money, toLocal } from "@/lib/format";
@@ -41,7 +42,7 @@ import { checklistBlockMessage, parseChecklist } from "@/lib/checklist";
 
 export const dynamic = "force-dynamic";
 
-export default async function JobPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; add?: string; pf?: string; sqerr?: string; sqok?: string; adjerr?: string; ckerr?: string }> }) {
+export default async function JobPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; add?: string; pf?: string; sqerr?: string; sqok?: string; adjerr?: string; ckerr?: string; lierr?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
   const tab = sp.tab === "photos" ? "inspections" : !sp.tab || sp.tab === "notes" ? "overview" : sp.tab;
@@ -200,12 +201,13 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                       </div>
                     ))}
                     {!job.lineItems.length && <p className="px-4 py-4 text-sm text-muted">No line items yet.</p>}
-                    <details className="border-b border-slate-100">
+                    {sp.lierr && <p className="mx-4 mt-3 rounded bg-rose-50 px-2 py-1 text-sm text-rose-700">{sp.lierr}</p>}
+                    <details key={`li-${job.lineItems.length}-${sp.lierr ?? ""}`} className="border-b border-slate-100" open={Boolean(sp.lierr)}>
                       <summary className="flex cursor-pointer list-none items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-brand hover:bg-slate-50"><Icon name="plus" className="h-4 w-4" /> Add line item</summary>
                       <form action={addLineItem} className="grid gap-3 bg-slate-50 px-4 py-4 sm:grid-cols-2">
                         <input type="hidden" name="jobId" value={job.id} />
                         <Field label="Product/Service" className="sm:col-span-2">
-                          <select name="serviceId"><option value="">Custom item…</option>{services.map((s) => <option key={s.id} value={s.id}>{s.name} ({money(s.priceStandard)}{s.priceLarge != null ? ` / ${money(s.priceLarge)}` : ""})</option>)}</select>
+                          <select name="serviceId"><option value="">Custom item…</option>{services.filter((s) => allowedWith(s, job.lineItems.map((l) => l.serviceId ?? ""))).map((s) => <option key={s.id} value={s.id}>{s.name} ({money(s.priceStandard)}{s.priceLarge != null ? ` / ${money(s.priceLarge)}` : ""})</option>)}</select>
                         </Field>
                         <Field label="Vehicle" className="sm:col-span-2">
                           <select name="vehicleId"><option value="">No vehicle</option>{c.vehicles.map((v) => <option key={v.id} value={v.id}>{vehicleLabel(v)}{v.size === "LARGE" ? " (Large SUV)" : ""}</option>)}</select>

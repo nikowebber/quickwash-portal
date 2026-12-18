@@ -6,6 +6,7 @@ import { money } from "@/lib/format";
 import { AddressInput } from "@/components/AddressInput";
 import { ChecklistEditor } from "@/components/ChecklistEditor";
 import type { ChecklistLine } from "@/lib/checklist";
+import { allowedWith } from "@/lib/addons";
 
 type C = Customer & { vehicles: Vehicle[] };
 type S = Service & { category: ServiceCategory };
@@ -38,14 +39,20 @@ export function NewJobForm({ customers, services, workers, initialCustomer, init
   );
   const priceOf = (s: S, lg = large) => (lg && s.priceLarge != null ? s.priceLarge : s.priceStandard);
   const packages = services.filter((s) => s.isPackage);
-  const extras = services.filter((s) => !s.isPackage);
+  const picked = items.map((x) => x.serviceId).filter((x): x is string => Boolean(x));
+  const extras = services.filter((s) => !s.isPackage && allowedWith(s, picked));
   const extraCats = [...new Map(extras.map((s) => [s.category.id, s.category])).values()];
   const subtotal = items.reduce((t, i) => t + toC(i.price), 0);
   const adjAmount = (a: Adj) => { const v = a.mode === "percent" ? Math.round((subtotal * (parseFloat(a.value) || 0)) / 100) : toC(a.value); return a.type === "fee" ? v : -v; };
   const total = Math.max(0, subtotal + adjs.reduce((t, a) => t + adjAmount(a), 0));
   const firstName = (id?: string) => workers.find((w) => w.id === id)?.name.split(" ")[0] ?? "";
   const adjName = (a: Adj) => (a.type === "comp" ? `COMP - ${firstName(a.compById)}` : a.name || (a.type === "fee" ? "Fee" : "Discount"));
-  const togglePkg = (s: S) => setItems((xs) => (xs.some((x) => x.serviceId === s.id) ? xs.filter((x) => x.serviceId !== s.id) : [...xs, { key: nextKey(), serviceId: s.id, name: s.name, price: dollars(priceOf(s)), pkg: true }]));
+  // Removing a main service also removes the add-ons locked to it.
+  const prune = (xs: Item[]) => {
+    const ids = xs.map((x) => x.serviceId).filter((x): x is string => Boolean(x));
+    return xs.filter((x) => { const s = services.find((y) => y.id === x.serviceId); return !s || allowedWith(s, ids); });
+  };
+  const togglePkg = (s: S) => setItems((xs) => (xs.some((x) => x.serviceId === s.id) ? prune(xs.filter((x) => x.serviceId !== s.id)) : [...xs, { key: nextKey(), serviceId: s.id, name: s.name, price: dollars(priceOf(s)), pkg: true }]));
   const setPrice = (key: string, price: string) => setItems((xs) => xs.map((x) => (x.key === key ? { ...x, price, edited: true } : x)));
   // Re-price untouched items when the vehicle size changes.
   const repriced = (lg: boolean) => setItems((xs) => xs.map((x) => { const s = services.find((y) => y.id === x.serviceId); return s && !x.edited ? { ...x, price: dollars(priceOf(s, lg)) } : x; }));
@@ -139,7 +146,7 @@ export function NewJobForm({ customers, services, workers, initialCustomer, init
                 {x.serviceId ? <span className="font-medium">{x.name}{x.pkg && <span className="ml-1 font-normal text-muted">({large ? "Large SUV" : "Sedan/SUV"})</span>}</span>
                   : <input value={x.name} onChange={(e) => setItems((xs) => xs.map((y) => (y.key === x.key ? { ...y, name: e.target.value } : y)))} placeholder="Item name" className="input py-1" />}
                 <div className="relative"><span className="absolute left-2 top-1/2 -translate-y-1/2 text-muted">$</span><input value={x.price} onChange={(e) => setPrice(x.key, e.target.value)} inputMode="decimal" aria-label={`Price for ${x.name}`} className={`input py-1 pl-5 text-right ${x.edited ? "ring-1 ring-gold" : ""}`} /></div>
-                <button type="button" onClick={() => setItems((xs) => xs.filter((y) => y.key !== x.key))} className="text-slate-400 hover:text-rose-600" aria-label={`Remove ${x.name}`}>✕</button>
+                <button type="button" onClick={() => setItems((xs) => prune(xs.filter((y) => y.key !== x.key)))} className="text-slate-400 hover:text-rose-600" aria-label={`Remove ${x.name}`}>✕</button>
               </div>
             ))}
           </div>
