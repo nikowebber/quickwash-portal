@@ -7,7 +7,7 @@ import { after } from "next/server";
 import type { JobStatus, VehicleSize } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireOwner } from "@/lib/auth";
-import { fromLocal, toCents } from "@/lib/format";
+import { fromLocal, localDay, toCents } from "@/lib/format";
 import { randomBytes } from "node:crypto";
 import { emailLive } from "@/lib/email";
 import { sendAccessLink } from "@/lib/loginLinks";
@@ -174,7 +174,7 @@ export async function createJob(fd: FormData) {
       customerId,
       status: scheduledAt ? "SCHEDULED" : "QUOTE",
       scheduledAt,
-      durationMins: Math.max(60, services.reduce((s, x) => s + x.durationMins, 0)),
+      durationMins: Math.min(24 * 60, Number(fd.get("durationMins")) || 0) || Math.max(60, services.reduce((s, x) => s + x.durationMins, 0)),
       address: str(fd, "address") ?? customer.address,
       customerNotes: str(fd, "customerNotes"),
       internalNotes: str(fd, "internalNotes"),
@@ -917,6 +917,16 @@ export async function answerBooking(fd: FormData) {
 const KINDS = ["EVENT", "OPEN", "CLOSED"] as const;
 const hhmm = (v: FormDataEntryValue | null) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(v ?? "")); return m ? Number(m[1]) * 60 + Number(m[2]) : NaN; };
 
+const addDaysIso = (d: string, n: number) => new Date(new Date(d + "T12:00:00Z").getTime() + n * 86400000).toISOString().slice(0, 10);
+const daysBetween = (a: string, b: string) => Math.round((new Date(b + "T12:00:00Z").getTime() - new Date(a + "T12:00:00Z").getTime()) / 86400000);
+
+/** The block itself, or it and every later copy of its weekly repeat. */
+async function blockScope(id: string, scope: FormDataEntryValue | null) {
+  const b = await db.calendarBlock.findUniqueOrThrow({ where: { id } });
+  if (scope !== "following" || !b.seriesId) return [b];
+  return db.calendarBlock.findMany({ where: { seriesId: b.seriesId, start: { gte: b.start } }, orderBy: { start: "asc" } });
+}
+
 /** Add or change an event / open time / closed time from the calendar. New ones can repeat weekly. */
 export async function saveCalendarBlock(fd: FormData): Promise<{ error?: string }> {
   await requireOwner();
@@ -934,19 +944,37 @@ export async function saveCalendarBlock(fd: FormData): Promise<{ error?: string 
   const at = (d: string) => ({ start: fromLocal(d, from), end: fromLocal(d, to) });
   const data = { kind: kind as (typeof KINDS)[number], title, note, allDay };
   if (id) {
-    await db.calendarBlock.update({ where: { id }, data: { ...data, ...at(date) } });
+    const rows = await blockScope(id, fd.get("scope"));
+    const shift = daysBetween(localDay(rows[0].start), date);
+    await db.$transaction(rows.map((r) => db.calendarBlock.update({ where: { id: r.id }, data: { ...data, ...at(addDaysIso(localDay(r.start), shift)) } })));
   } else {
     const weeks = Math.min(52, Math.max(1, Number(fd.get("repeat")) || 1));
-    const base = new Date(date + "T12:00:00Z");
-    const dates = Array.from({ length: weeks }, (_, i) => new Date(base.getTime() + i * 7 * 86400000).toISOString().slice(0, 10));
-    await db.calendarBlock.createMany({ data: dates.map((d) => ({ ...data, ...at(d) })) });
+    const seriesId = weeks > 1 ? randomBytes(9).toString("hex") : null;
+    const dates = Array.from({ length: weeks }, (_, i) => addDaysIso(date, i * 7));
+    await db.calendarBlock.createMany({ data: dates.map((d) => ({ ...data, seriesId, ...at(d) })) });
   }
   revalidatePath("/admin/calendar");
   return {};
 }
 
+/** Drag on the calendar: new day and start/end minutes for one block. */
+export async function moveCalendarBlock(id: string, date: string, from: number, to: number) {
+  await requireOwner();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !(from >= 0 && to <= 24 * 60 && to > from)) return;
+  await db.calendarBlock.update({ where: { id }, data: { start: fromLocal(date, from), end: fromLocal(date, to), allDay: false } });
+  revalidatePath("/admin/calendar");
+}
+
 export async function deleteCalendarBlock(fd: FormData) {
   await requireOwner();
-  await db.calendarBlock.deleteMany({ where: { id: String(fd.get("id")) } });
+  const rows = await blockScope(String(fd.get("id")), fd.get("scope"));
+  await db.calendarBlock.deleteMany({ where: { id: { in: rows.map((r) => r.id) } } });
   revalidatePath("/admin/calendar");
+}
+
+/** Weekly open hours from the calendar's Hours sheet (same fields as Preferences › Online Booking). */
+export async function saveWeekHours(fd: FormData) {
+  await requireOwner();
+  await db.settings.update({ where: { id: 1 }, data: postedHours(fd) });
+  revalidatePath("/", "layout");
 }

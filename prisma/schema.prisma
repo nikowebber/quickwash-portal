@@ -565,7 +565,10 @@ model CalendarBlock {
   end       DateTime
   allDay    Boolean           @default(false)
   note      String?
+  /// Shared by the copies a weekly repeat made, so they can be changed or deleted together.
+  seriesId  String?
   createdAt DateTime          @default(now())
 
   @@index([start])
+  @@index([seriesId])
 }

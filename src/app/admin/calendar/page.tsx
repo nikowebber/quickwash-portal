@@ -9,7 +9,7 @@ import { Icon } from "@/components/Icon";
 import { StatusChip } from "@/components/StatusChip";
 import { jobTitle } from "@/components/JobCard";
 import { blockedSet, loadBlocks, openSpans, spanOn, weekHours, type Span } from "@/lib/availability";
-import { AddButton, BlockButton, CalendarEditor, DayColumn, type BlockDraft } from "./CalendarEditor";
+import { AddButton, BlockButton, CalendarEditor, HoursButton, TimeGrid, type BlockDraft } from "./CalendarEditor";
 
 export const dynamic = "force-dynamic";
 
@@ -115,7 +115,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const draft = (b: (typeof blocks)[number]): BlockDraft => {
     const date = localDay(b.start);
     const [a, z] = spanOn(date, b) ?? [0, 0];
-    return { id: b.id, kind: b.kind, title: b.title ?? undefined, note: b.note ?? undefined, date, from: a, to: z, allDay: b.allDay };
+    return { id: b.id, kind: b.kind, title: b.title ?? undefined, note: b.note ?? undefined, date, from: a, to: z, allDay: b.allDay, series: Boolean(b.seriesId) };
   };
   const label = (b: (typeof blocks)[number]) => (b.kind === "EVENT" ? b.title || "Event" : b.kind === "OPEN" ? "Bookable" : "Closed");
   const timeRange = (b: (typeof blocks)[number]) => (b.allDay ? "All day" : `${hmm(mins(b.start))} - ${hmm(mins(b.end))}`);
@@ -132,10 +132,11 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   };
 
   return (
-    <CalendarEditor>
+    <CalendarEditor hours={hours} weekStartsOn={st.weekStartsOn}>
     <div className="card overflow-hidden">
       <div className="flex flex-wrap items-center gap-2 px-3 pt-3 sm:px-4">
         <h1 className="mr-auto text-xl font-bold text-ink sm:text-2xl">{format(days[0], "MMMM yyyy")}</h1>
+        <HoursButton />
         <AddButton date={days.some((x) => iso(x) === today) ? today : iso(view === "day" ? anchor : days[0])} />
         <div className="flex overflow-hidden rounded bg-[#f4f5f8] p-0.5 text-sm">
           {VIEWS.map(([k, l]) => <Link key={k} href={q({ v: k })} className={`rounded px-3 py-1.5 ${view === k ? "bg-white font-medium shadow" : "text-slate-600"}`}>{l}</Link>)}
@@ -207,7 +208,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
                 </Link>
               ))}
             </div>
-            <div className="grid" style={{ gridTemplateColumns: `52px repeat(${days.length}, 1fr)`, height: (endH - startH) * PX }}>
+            <TimeGrid startH={startH} px={PX} className="grid" style={{ gridTemplateColumns: `52px repeat(${days.length}, 1fr)`, height: (endH - startH) * PX }}>
               <div className="relative">
                 {Array.from({ length: endH - startH }, (_, i) => (
                   <div key={i} className="absolute right-2 -translate-y-1/2 text-[11px] text-[#92949c]" style={{ top: i * PX }}>{i === 0 ? "" : format(new Date(2000, 0, 1, startH + i), "h a").toLowerCase()}</div>
@@ -232,14 +233,19 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
                 const L = lanes(items);
                 const pos = (id: string, top: number, h: number) => { const { lane, of } = L.get(id)!; return { top, height: h, left: `calc(${(lane / of) * 100}% + 2px)`, width: `calc(${100 / of}% - 4px)` }; };
                 return (
-                  <DayColumn key={day} date={day} startH={startH} px={PX} className="relative overflow-hidden border-l border-slate-200" style={{ backgroundImage: `repeating-linear-gradient(to bottom, transparent 0, transparent ${PX - 1}px, #e5e7eb ${PX - 1}px, #e5e7eb ${PX}px)` }}>
+                  <div key={day} data-day={day} className="relative overflow-hidden border-l border-slate-200" style={{ backgroundImage: `repeating-linear-gradient(to bottom, transparent 0, transparent ${PX - 1}px, #e5e7eb ${PX - 1}px, #e5e7eb ${PX}px)` }}>
                     {closed.map(([a, z]) => <div key={a} className="pointer-events-none absolute inset-x-0 bg-[repeating-linear-gradient(135deg,#eef0f3_0,#eef0f3_6px,#f7f8fa_6px,#f7f8fa_12px)]" style={{ top: y(a), height: y(z) - y(a) }} />)}
                     {overrides.map((b) => {
                       const [a, z] = spanOn(day, b)!;
-                      const top = Math.max(0, y(a)), h = Math.max(18, y(Math.min(z, endH * 60)) - top);
+                      const top = Math.max(0, y(a)), h = Math.max(20, y(Math.min(z, endH * 60)) - top);
+                      const isOpen = b.kind === "OPEN";
+                      const data = JSON.stringify(draft(b));
                       return (
-                        <div key={b.id} className={`pointer-events-none absolute inset-x-0 border-y-2 border-dashed ${b.kind === "OPEN" ? "border-[#66d76e] bg-[#66d76e]/10" : "border-slate-400"}`} style={{ top, height: h }}>
-                          <BlockButton b={draft(b)} className={`pointer-events-auto absolute left-0.5 top-0.5 rounded px-1 text-[10px] font-semibold leading-4 ${b.kind === "OPEN" ? "bg-[#66d76e] text-black" : "bg-slate-500 text-white"}`}>{label(b)}</BlockButton>
+                        <div key={b.id} data-shape className={`pointer-events-none absolute inset-x-0 border-l-4 ${isOpen ? "border-[#66d76e] bg-[#66d76e]/15" : "border-slate-500 bg-[repeating-linear-gradient(135deg,#e2e5ea_0,#e2e5ea_6px,#f1f3f6_6px,#f1f3f6_12px)]"}`} style={{ top, height: h }}>
+                          <div data-block={data} role="button" tabIndex={0} className={`pointer-events-auto flex cursor-pointer items-baseline gap-1 truncate px-1.5 py-0.5 font-semibold leading-4 ${view === "day" ? "text-xs" : "text-[10px]"} ${isOpen ? "bg-[#66d76e] text-black" : "bg-slate-500 text-white"}`}>
+                            {label(b)}<span className="truncate font-normal opacity-80">{b.allDay ? "" : timeRange(b)}</span>
+                          </div>
+                          {!b.allDay && <div data-block={data} data-resize className="pointer-events-auto absolute inset-x-0 bottom-0 h-2 cursor-ns-resize" />}
                         </div>
                       );
                     })}
@@ -247,11 +253,12 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
                       const [a, z] = b.allDay ? [startH * 60, startH * 60 + 28 * 60 / PX] : spanOn(day, b)!;
                       const top = Math.max(0, y(a)), h = Math.max(22, y(z) - top - 2);
                       return (
-                        <BlockButton key={b.id} b={draft(b)} className={`absolute overflow-hidden rounded-md bg-[#b9a6f2] p-1.5 text-left leading-snug text-black hover:z-10 hover:shadow-md ${view === "day" ? "p-2.5 text-sm" : "text-[11px]"}`} style={pos(b.id, top, h)}>
+                        <div key={b.id} data-shape data-block={JSON.stringify(draft(b))} role="button" tabIndex={0} className={`group absolute cursor-pointer overflow-hidden rounded-md bg-[#b9a6f2] text-left leading-snug text-black hover:z-10 hover:shadow-md ${view === "day" ? "p-2 text-sm" : "px-1.5 py-1 text-[11px]"}`} style={pos(b.id, top, h)}>
                           <div className="truncate font-bold">{label(b)}</div>
                           <div className="truncate">{timeRange(b)}</div>
                           {b.note && <div className="truncate">{b.note}</div>}
-                        </BlockButton>
+                          {!b.allDay && <div data-block={JSON.stringify(draft(b))} data-resize className="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize" />}
+                        </div>
                       );
                     })}
                     {dayJobs.map((j) => {
@@ -264,10 +271,10 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
                         </Link>
                       );
                     })}
-                  </DayColumn>
+                  </div>
                 );
               })}
-            </div>
+            </TimeGrid>
           </div>
         </div>
       )}
