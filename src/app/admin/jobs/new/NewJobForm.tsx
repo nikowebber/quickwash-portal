@@ -17,7 +17,7 @@ const toC = (v: string) => Math.round(parseFloat(v.replace(/[$,]/g, "")) * 100) 
 let seq = 0;
 const nextKey = () => `k${++seq}`;
 
-export function NewJobForm({ customers, services, workers, initialCustomer, initialDate, initialTime, meId, checklist, checklistRequired }: { customers: C[]; services: S[]; workers: { id: string; name: string }[]; initialCustomer?: string; initialDate?: string; initialTime?: string; meId?: string; checklist: ChecklistLine[]; checklistRequired: boolean }) {
+export function NewJobForm({ customers, services, workers, initialCustomer, initialDate, initialTime, initialDuration, meId, checklist, checklistRequired }: { customers: C[]; services: S[]; workers: { id: string; name: string }[]; initialCustomer?: string; initialDate?: string; initialTime?: string; initialDuration?: number; meId?: string; checklist: ChecklistLine[]; checklistRequired: boolean }) {
   const [customerId, setCustomerId] = useState(initialCustomer ?? "");
   const [search, setSearch] = useState("");
   const [vehicleId, setVehicleId] = useState("");
@@ -208,6 +208,7 @@ export function NewJobForm({ customers, services, workers, initialCustomer, init
         <div className="grid gap-3 sm:grid-cols-2">
           <input type="date" name="date" className="input" defaultValue={initialDate} />
           <input type="time" name="time" className="input" step={900} defaultValue={initialTime} />
+          {initialDuration && <input type="hidden" name="durationMins" value={initialDuration} />}
         </div>
         <AddressInput name="address" placeholder="Service address (defaults to customer's)" />
         <div>
